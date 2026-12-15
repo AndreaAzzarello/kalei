@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a, step 1: Core inspects a dropped file
+- `FileInspector` (Core): Format and size from the header, then a Probe (frame count, for "first frame only") and a Preview (BGRA, 256 px) in a sandboxed Worker, each with a fresh Source handle; a failed Preview is no preview and no error. `FileBroker.OpenForInspection` opens the Source with the Broker's rules. `ReadHeader` is now shared with `ConversionRunner`.
+- `TargetFormats`: targets from the manifests (Source out), in the Donut face order, preselection from the spec table (images now). `FormatDetection.FormatOfExtension` names the Format an extension claims, for "This looks like PNG, not JPG".
+- Tests: 778 pass, including the real sandbox (pages of a TIFF, preview of a PNG). AVIF is not in the images manifest yet, so it has no row in the tests.
+
 ## 2026-12-15 — Ticket 09b, owner decisions after review
 - **Memory of a turned picture: accepted and documented.** Written in the Limits section of architecture.md and in ticket-0; ticket 25 gets criterion 7 (the `E_MEM` message says the picture is too large for the memory available and suggests `maxSize`). The default Worker memory is not raised.
 - **Date pattern** uses `[0-9]`, not `\d`: Arabic-Indic and full-width digits are now refused (test `ImageMetadataTests`, red before the fix).

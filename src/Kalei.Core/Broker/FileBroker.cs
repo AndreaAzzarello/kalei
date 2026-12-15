@@ -71,6 +71,20 @@ public sealed class FileBroker(ConversionJournal journal)
         }
     }
 
+    /// <summary>Opens a Source for a Probe or a Preview, with the same rules as a Conversion (read-only, nobody can write to it meanwhile).</summary>
+    /// <exception cref="BrokerException">With <c>E_IO</c> if it is missing or cannot be read.</exception>
+    public static SafeFileHandle OpenForInspection(string path)
+    {
+        try
+        {
+            return OpenSource(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            throw BrokerException.FromIo(e, BrokerReason.SourceUnreadable);
+        }
+    }
+
     private static SafeFileHandle OpenSource(string path)
     {
         try

@@ -52,7 +52,7 @@ public sealed class ConversionRunner(ISandboxLauncher launcher, ModuleCatalog ca
         long length;
         try
         {
-            (detected, length) = ReadHeader(sourcePath);
+            (detected, length) = FileInspector.ReadHeader(sourcePath);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
@@ -137,13 +137,5 @@ public sealed class ConversionRunner(ISandboxLauncher launcher, ModuleCatalog ca
                 return new ConversionResult { Error = e.Code, Notices = notices };
             }
         }
-    }
-
-    private static (DetectionResult Detected, long Length) ReadHeader(string path)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1);
-        var header = new byte[HeaderDetector.MaxHeaderBytes];
-        var read = HeaderReader.Read(stream, header);
-        return (FormatDetection.Classify(header.AsSpan(0, read), Path.GetExtension(path)), stream.Length);
     }
 }
