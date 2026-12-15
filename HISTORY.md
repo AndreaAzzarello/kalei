@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, step 1: owner decisions written in the documents
+- Metadata is a **whitelist**: by default only the EXIF dates and the ICC profile stay (the ticket said "GPS out, the rest kept"; a blacklist cannot promise that GPS never leaves, it also lives in XMP, maker notes, the IFD1 thumbnail and PNG raw-profile text). "Strip all metadata" converts to sRGB through the profile, then drops it. Orientation is applied to the pixels and the tag reset (grill Q14).
+- `maxSize` has no `default` (no nulls in the spec): an omitted Option means no resizing. Rotation of an image at the pixel limit ends with `E_MEM` or `E_PIXELS`, never a crash or `E_CORRUPT`; the peak memory goes to ticket-0.
+- Updated: ticket 09b, conversion-matrix, PRD, module-manifest.
+
 ## 2026-12-15 — Two more timing-dependent tests made event-based
 - CI of the documents-only PR failed on two tests that assert time: `SessionTests.Convert_Normal_ReturnsTheResultAndReportsProgress` (a fixed 50 ms wait for `Progress<T>`) and `WorkerHostTests.SlowRequest_SendsPureHeartbeatsAtASteadyPace` (gap between two reads under 50 ms: a stalled reader finds frames queued and reads them together). The first now waits for the event (30 s bound), the second asserts that four heartbeats take at least 250 ms from the request (a frame cannot be read before it is written), not the gap between reads.
 
