@@ -151,4 +151,41 @@ public sealed class ConvertFailureTests : IDisposable
         var (b, g, r, _) = IndependentDecoder.Decode(result.OutputPath!, "jpg").At(4, 4);
         Assert.True(b > 240 && g > 240 && r > 240, $"expected white, was R{r} G{g} B{b}");
     }
+
+    /// <summary>A 16-bit RGBA PNG or a grey+alpha PNG, made with libvips (a test input only): the pixel is the same everywhere.</summary>
+    private string Wide(string kind, double[] pixel)
+    {
+        var path = _root.Combine(kind + ".png");
+        using var black = Image.Black(8, 8, bands: pixel.Length);
+        using var blank = kind == "rgba16" ? black.Cast(Enums.BandFormat.Ushort) : black.Copy(); // the format first: a painted 8-bit picture would clip 65,535 to 255
+        using var painted = blank.NewFromImage(pixel);
+        painted.Pngsave(path);
+        return path;
+    }
+
+    [Theory]
+    [InlineData("rgba16", 65535, 0, 0, 0, 255, 255, 255)] // red, fully transparent: white
+    [InlineData("rgba16", 65535, 0, 0, 65535, 255, 0, 0)] // red, opaque: red
+    [InlineData("rgba16", 65535, 0, 0, 32768, 255, 128, 128)] // red, half transparent: pink
+    public async Task Transparency_in_a_16_bit_picture_lands_on_white_in_JPG(string kind, double r, double g, double b, double a, int expectedR, int expectedG, int expectedB)
+    {
+        var result = await _kit.ConvertAsync(Wide(kind, [r, g, b, a]), "jpg");
+
+        Assert.True(result.Succeeded, result.Error?.ToString());
+        var (pb, pg, pr, _) = IndependentDecoder.Decode(result.OutputPath!, "jpg").At(4, 4);
+        Assert.True(Math.Abs(pr - expectedR) <= 12 && Math.Abs(pg - expectedG) <= 12 && Math.Abs(pb - expectedB) <= 12, $"expected ({expectedR}, {expectedG}, {expectedB}), was ({pr}, {pg}, {pb})");
+    }
+
+    [Theory]
+    [InlineData(0, 0, 255)] // black, fully transparent: white
+    [InlineData(0, 255, 0)] // black, opaque: black
+    [InlineData(0, 128, 127)] // black, half transparent: mid grey
+    public async Task Transparency_in_a_grey_picture_lands_on_white_in_JPG(double grey, double alpha, int expected)
+    {
+        var result = await _kit.ConvertAsync(Wide("greya", [grey, alpha]), "jpg");
+
+        Assert.True(result.Succeeded, result.Error?.ToString());
+        var (pb, pg, pr, _) = IndependentDecoder.Decode(result.OutputPath!, "jpg").At(4, 4);
+        Assert.True(Math.Abs(pr - expected) <= 12 && Math.Abs(pg - expected) <= 12 && Math.Abs(pb - expected) <= 12, $"expected {expected}, was ({pr}, {pg}, {pb})");
+    }
 }

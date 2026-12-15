@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, step 7: transparency to JPG for 16-bit and grey pictures
+- Checked, not assumed: a 16-bit RGBA PNG (transparent, opaque, half transparent) and a grey+alpha PNG converted to JPG land on white, with the opaque and half-transparent values right. libvips scales the white and the alpha range to the format by itself, so no code changed (a first attempt to pass 65,535 explicitly changed nothing under a mutation check and was removed); the six tests stay as regression tests.
+
 ## 2026-12-15 — Ticket 09b, step 6: the colour profile
 - Default: the profile is kept byte for byte in PNG, JPEG, WebP and TIFF (`keep` Icc), and the numbers of the pixels do not move. "Strip all": a picture with a profile goes through `IccTransform("srgb")` (the embedded profile in, sRGB out), then the profile is dropped, so the colours stay right without it; a profile libvips cannot read leaves the colours as they are and the Conversion succeeds (a damaged profile is not the picture's fault, no `E_CORRUPT`).
 - The Preview is colour-managed too (`outputProfile: "srgb"`), so Preview and Output show the same colours. Before, a picture tagged Adobe RGB was previewed with its raw numbers.
