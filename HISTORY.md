@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09a, step 8: documents
+- TRD: NetVips and libvips as run in the sandbox, the flat `libvips-42.dll` rule, WIC (interop) and SkiaSharp 3.119.4 as test-only decoders, libjpeg 65,500 px and WebP 16,383 px.
+- module-manifest.md: where the built-in manifests live (disk copy for the Core, embedded copy for the `Hello`), what the loader refuses. ipc-spec.md: `Hello` from the embedded manifests, Preview pixel ceiling, measured Probe and Preview times, the ReadyToRun numbers. ticket-0.md: all the 09a measurements.
+- conversion-matrix.md: the target Format limits (WebP 16,383, JPEG 65,500: the owner asked for 65,535, libjpeg refuses above 65,500), first-page-only loading, no metadata until 09b.
+- Ticket 09b: criterion 1 done in 09a; the rule "GPS out, the rest kept" replaces `keep none`; two side effects of `keep none` to fix with tests (orientation not applied to a JPEG, ICC profile lost). Ticket 25: `E_PIXELS` message must cover "too large for the target Format".
+
 ## 2026-12-15 — Ticket 09a, step 7: ReadyToRun or not, measured (decision left to the owner)
 - Measured on this PC (Windows 11, Defender on), the Worker as shipped (trimmed, self-contained, with libvips), in the real sandbox, from the launcher's return to the Hello, 10 warm starts after the first:
 

@@ -16,3 +16,4 @@ Every word in the app exists in English and Italian, and every error and notice 
 3. No message contains a path, a file name or a placeholder for one.
 4. Number, date and size formats follow the chosen language.
 5. The owner has reviewed the Italian text (recorded in HISTORY).
+6. The message of `E_PIXELS` covers both "too many pixels" and "too large for the target Format" (a picture over 16,383 px for WebP or 65,500 px for JPEG, [conversion matrix](../conversion-matrix.md)), because the Worker uses that one code for both.
