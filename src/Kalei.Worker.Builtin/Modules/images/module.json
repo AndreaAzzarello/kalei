@@ -1,0 +1,116 @@
+{
+  "id": "images",
+  "version": "1.0.0",
+  "protocol": 1,
+  "worker": "Kalei.Worker.Builtin",
+  "formats": {
+    "png": {
+      "category": "image",
+      "read": true,
+      "write": true
+    },
+    "jpg": {
+      "category": "image",
+      "read": true,
+      "write": true
+    },
+    "webp": {
+      "category": "image",
+      "read": true,
+      "write": true
+    },
+    "tiff": {
+      "category": "image",
+      "read": true,
+      "write": true
+    },
+    "gif": {
+      "category": "image",
+      "read": true,
+      "write": false
+    }
+  },
+  "pairs": [
+    {
+      "from": "png",
+      "to": "jpg",
+      "options": []
+    },
+    {
+      "from": "png",
+      "to": "webp",
+      "options": []
+    },
+    {
+      "from": "png",
+      "to": "tiff",
+      "options": []
+    },
+    {
+      "from": "jpg",
+      "to": "png",
+      "options": []
+    },
+    {
+      "from": "jpg",
+      "to": "webp",
+      "options": []
+    },
+    {
+      "from": "jpg",
+      "to": "tiff",
+      "options": []
+    },
+    {
+      "from": "webp",
+      "to": "png",
+      "options": []
+    },
+    {
+      "from": "webp",
+      "to": "jpg",
+      "options": []
+    },
+    {
+      "from": "webp",
+      "to": "tiff",
+      "options": []
+    },
+    {
+      "from": "tiff",
+      "to": "png",
+      "options": []
+    },
+    {
+      "from": "tiff",
+      "to": "jpg",
+      "options": []
+    },
+    {
+      "from": "tiff",
+      "to": "webp",
+      "options": []
+    },
+    {
+      "from": "gif",
+      "to": "png",
+      "options": []
+    },
+    {
+      "from": "gif",
+      "to": "jpg",
+      "options": []
+    },
+    {
+      "from": "gif",
+      "to": "webp",
+      "options": []
+    },
+    {
+      "from": "gif",
+      "to": "tiff",
+      "options": []
+    }
+  ],
+  "options": {}
+}

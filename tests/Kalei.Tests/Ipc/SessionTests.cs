@@ -11,13 +11,6 @@ namespace Kalei.Tests.Ipc;
 /// </summary>
 public sealed class SessionTests
 {
-    private sealed class FakeCatalog : IModuleCatalog
-    {
-        public bool HasModule(string id, string version) => id == "images" && version == "1.0.0";
-
-        public bool HasFormat(string id) => id is "png" or "webp";
-    }
-
     private sealed class ListLog : IKaleiLog
     {
         public List<LogEvent> Events { get; } = [];
@@ -34,11 +27,11 @@ public sealed class SessionTests
 
     private static async Task<(RequestOutcome Outcome, ListLog Log, ITestLauncher Launcher)> RunAsync(
         Transport transport, string behaviour, IpcMessage request, long? sourceSize = null, TimeSpan? timeout = null,
-        IProgress<ProgressMessage>? progress = null, CancellationTokenSource? cancelSource = null)
+        IProgress<ProgressMessage>? progress = null, CancellationTokenSource? cancelSource = null, WatchdogTimes? times = null)
     {
         var launcher = TestLaunchers.For(transport, behaviour);
         var log = new ListLog();
-        var session = new WorkerSession(launcher, new FakeCatalog(), log, TestLaunchers.Times(transport));
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), log, times ?? TestLaunchers.Times(transport));
         var options = new RequestOptions { Timeout = timeout ?? TimeSpan.FromSeconds(30), SourceSize = sourceSize };
         var outcome = await session.RunAsync(request, options, progress, cancelSource?.Token ?? TestContext.Current.CancellationToken);
         return (outcome, log, launcher);
@@ -180,8 +173,12 @@ public sealed class SessionTests
     [MemberData(nameof(Failures))]
     public async Task InProcess_Violation_EndsTheWorkerWithTheCodeAndTheReason(string behaviour, string request, ErrorCode code, ProtocolReason reason)
     {
+        // Only the three timing cases depend on the watchdog; for every other violation the verdict comes from a frame, so the watchdog
+        // is out of the way (on a loaded CI runner the Worker may need longer than the short in-process times to write its first frame).
+        var timing = reason is ProtocolReason.HelloTimeout or ProtocolReason.Heartbeat or ProtocolReason.Timeout;
         var (outcome, log, launcher) = await RunAsync(Transport.InProcess, behaviour, RequestFor(request),
-            sourceSize: 1000, timeout: request == "timeout" ? TimeSpan.FromMilliseconds(400) : null);
+            sourceSize: 1000, timeout: request == "timeout" ? TimeSpan.FromMilliseconds(400) : null,
+            times: timing ? null : new WatchdogTimes { Hello = TimeSpan.FromSeconds(60), Heartbeat = TimeSpan.FromSeconds(60), CancelGrace = TimeSpan.FromSeconds(60), FinalGrace = TimeSpan.FromSeconds(60) });
 
         Assert.Equal(code, outcome.Error);
         Assert.Equal(reason, outcome.Reason);
@@ -195,8 +192,10 @@ public sealed class SessionTests
     [MemberData(nameof(Failures))]
     public async Task Process_Violation_EndsTheWorkerWithTheCodeAndTheReason(string behaviour, string request, ErrorCode code, ProtocolReason reason)
     {
+        var timing = reason is ProtocolReason.HelloTimeout or ProtocolReason.Heartbeat or ProtocolReason.Timeout;
         var (outcome, log, launcher) = await RunAsync(Transport.Process, behaviour, RequestFor(request),
-            sourceSize: 1000, timeout: request == "timeout" ? TimeSpan.FromMilliseconds(1500) : null);
+            sourceSize: 1000, timeout: request == "timeout" ? TimeSpan.FromMilliseconds(1500) : null,
+            times: timing ? null : new WatchdogTimes { Hello = TimeSpan.FromSeconds(60), Heartbeat = TimeSpan.FromSeconds(60), CancelGrace = TimeSpan.FromSeconds(60), FinalGrace = TimeSpan.FromSeconds(60) });
 
         Assert.Equal(code, outcome.Error);
         Assert.Equal(reason, outcome.Reason);
@@ -291,22 +290,61 @@ public sealed class SessionTests
 
     [Theory]
     [InlineData(WorkerEndCause.MemoryLimit, ErrorCode.Mem)]
+    [InlineData(WorkerEndCause.MemoryPeak, ErrorCode.Mem)]
     [InlineData(WorkerEndCause.TimeLimit, ErrorCode.Time)]
     [InlineData(WorkerEndCause.None, ErrorCode.Crash)]
     public async Task ChannelClosedBySandboxLimit_IsEMemOrETime_OtherwiseECrash(WorkerEndCause cause, ErrorCode expected)
     {
-        var session = new WorkerSession(new EndedByLauncher(cause), new FakeCatalog(), new ListLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(new EndedByLauncher(cause), Kalei.FakeWorker.FakeCatalog.Create(), new ListLog(), WatchdogTimes.Default);
 
         var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(1) }, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, outcome.Error);
     }
 
+    /// <summary>A launcher whose Workers report the given end cause, whatever they did (what the sandbox says after the process has ended).</summary>
+    private sealed class CausedLauncher(ISandboxLauncher inner, WorkerEndCause cause) : ISandboxLauncher
+    {
+        public IWorkerProcess Start(WorkerStart start) => new Caused(inner.Start(start), cause);
+
+        private sealed class Caused(IWorkerProcess worker, WorkerEndCause cause) : IWorkerProcess
+        {
+            public Stream ToWorker => worker.ToWorker;
+
+            public Stream FromWorker => worker.FromWorker;
+
+            public WorkerEndCause EndCause => cause;
+
+            public Task WaitForExitAsync() => worker.WaitForExitAsync();
+
+            public void Kill() => worker.Kill();
+
+            public void Dispose() => worker.Dispose();
+        }
+    }
+
+    [Theory]
+    [InlineData("WorkerError", WorkerEndCause.MemoryLimit, ErrorCode.Mem)] // libvips ran out of memory at the cap and said "corrupt": the Job knows better
+    [InlineData("WorkerError", WorkerEndCause.MemoryPeak, ErrorCode.Corrupt)] // a peak near the cap is an inference: a large corrupt file stays E_CORRUPT
+    [InlineData("WorkerError", WorkerEndCause.None, ErrorCode.Corrupt)]
+    [InlineData("WorkerError", WorkerEndCause.TimeLimit, ErrorCode.Corrupt)] // only memory is blamed on an honest error
+    [InlineData("Normal", WorkerEndCause.MemoryLimit, null)] // a success stays a success
+    public async Task AnHonestErrorOfAWorkerThatHitTheMemoryCapIsEMem(string behaviour, WorkerEndCause cause, ErrorCode? expected)
+    {
+        var session = new WorkerSession(new CausedLauncher(TestLaunchers.For(Transport.InProcess, behaviour), cause), Kalei.FakeWorker.FakeCatalog.Create(),
+            new ListLog(), TestLaunchers.Times(Transport.InProcess));
+
+        var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(5) }, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, outcome.Error);
+        Assert.Null(outcome.Reason);
+    }
+
     [Fact]
     public async Task TheLimitsOfTheRequestReachTheLauncher()
     {
         var launcher = new EndedByLauncher(WorkerEndCause.None);
-        var session = new WorkerSession(launcher, new FakeCatalog(), new ListLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), new ListLog(), WatchdogTimes.Default);
         using var handle = File.OpenHandle(typeof(SessionTests).Assembly.Location);
         var options = new RequestOptions { Timeout = TimeSpan.FromSeconds(30), MemoryLimitBytes = 123_456_789, Handles = [handle] };
 
@@ -320,7 +358,7 @@ public sealed class SessionTests
     [Fact]
     public async Task LauncherThatCannotStart_IsESandbox_AndNothingRuns()
     {
-        var session = new WorkerSession(new RefusingLauncher(), new FakeCatalog(), new ListLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(new RefusingLauncher(), Kalei.FakeWorker.FakeCatalog.Create(), new ListLog(), WatchdogTimes.Default);
 
         var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(1) }, null, TestContext.Current.CancellationToken);
 
@@ -337,7 +375,7 @@ public sealed class SessionTests
     public async Task LauncherThatCannotStart_IsLoggedWithTheFailureAndTheOsCode_AndNothingElse()
     {
         var log = new ListLog();
-        var session = new WorkerSession(new FailingLauncher(new SandboxStartException(SandboxFailure.Job, 5)), new FakeCatalog(), log, WatchdogTimes.Default);
+        var session = new WorkerSession(new FailingLauncher(new SandboxStartException(SandboxFailure.Job, 5)), Kalei.FakeWorker.FakeCatalog.Create(), log, WatchdogTimes.Default);
 
         await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(1) }, null, TestContext.Current.CancellationToken);
 
@@ -352,7 +390,7 @@ public sealed class SessionTests
     public async Task LauncherThatThrowsAnythingElse_IsESandboxWithFailureOther()
     {
         var log = new ListLog();
-        var session = new WorkerSession(new FailingLauncher(new InvalidOperationException("a message that names a path")), new FakeCatalog(), log, WatchdogTimes.Default);
+        var session = new WorkerSession(new FailingLauncher(new InvalidOperationException("a message that names a path")), Kalei.FakeWorker.FakeCatalog.Create(), log, WatchdogTimes.Default);
 
         var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(1) }, null, TestContext.Current.CancellationToken);
 
@@ -363,7 +401,7 @@ public sealed class SessionTests
     [Fact]
     public async Task ARequestThatIsNotARequest_IsRefused()
     {
-        var session = new WorkerSession(TestLaunchers.For(Transport.InProcess, "Normal"), new FakeCatalog(), new ListLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(TestLaunchers.For(Transport.InProcess, "Normal"), Kalei.FakeWorker.FakeCatalog.Create(), new ListLog(), WatchdogTimes.Default);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             session.RunAsync(new CancelMessage(), new RequestOptions { Timeout = TimeSpan.FromSeconds(1) }, null, TestContext.Current.CancellationToken));

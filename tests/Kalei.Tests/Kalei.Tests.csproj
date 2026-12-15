@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <!-- Test-only independent WebP decoder (MIT; Avalonia already brings the same version). Not a dependency of the product. -->
+    <PackageReference Include="SkiaSharp" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,6 +26,7 @@
   <ItemGroup>
     <!-- The same misbehaviours run in-process (fast) and in the FakeWorker process (real pipes). -->
     <Compile Include="..\Kalei.FakeWorker\Behaviours.cs" Link="Ipc\Behaviours.cs" />
+    <Compile Include="..\Kalei.FakeWorker\FakeCatalog.cs" Link="Ipc\FakeCatalog.cs" />
   </ItemGroup>
 
 </Project>

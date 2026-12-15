@@ -18,15 +18,9 @@ namespace Kalei.Tests.Platform;
 /// succeed: a block is only proved by something that works without the sandbox.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class SandboxLauncherTests(SandboxFixture sandbox) : IClassFixture<SandboxFixture>
+[Collection(SandboxTests.Name)]
+public sealed class SandboxLauncherTests(SandboxFixture sandbox)
 {
-    private sealed class FakeCatalog : IModuleCatalog
-    {
-        public bool HasModule(string id, string version) => id == "images" && version == "1.0.0";
-
-        public bool HasFormat(string id) => id is "png" or "webp";
-    }
-
     private sealed class RecordingLauncher(ISandboxLauncher inner) : ISandboxLauncher
     {
         public IWorkerProcess? Last { get; private set; }
@@ -97,9 +91,11 @@ public sealed class SandboxLauncherTests(SandboxFixture sandbox) : IClassFixture
     {
         var launcher = sandbox.Launcher(BuiltinWorkerTests.BuiltinExe);
         var log = new BuiltinWorkerTests.NoLog();
-        var session = new WorkerSession(launcher, new BuiltinWorkerTests.BuiltinCatalog(), log, WatchdogTimes.Default);
+        var session = new WorkerSession(launcher, BuiltinWorkerTests.BuiltinCatalog(), log, WatchdogTimes.Default);
 
-        var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(30) }, null, TestContext.Current.CancellationToken);
+        // The canary has no engine yet (ticket 07c), so "not supported" proves the whole path with no file handle involved.
+        var outcome = await session.RunAsync(new CanaryMessage { LocalPort = 50000 }, new RequestOptions { Timeout = TimeSpan.FromSeconds(30) }, null,
+            TestContext.Current.CancellationToken);
 
         Assert.Empty(log.Events);
         Assert.Equal(ErrorCode.Format, outcome.Error);
@@ -182,7 +178,7 @@ public sealed class SandboxLauncherTests(SandboxFixture sandbox) : IClassFixture
     [Fact]
     public async Task MemoryCap_EndsTheWorker_WithEMem()
     {
-        var session = new WorkerSession(sandbox.Launcher(FakeWorkerExe, "AllocateForever"), new FakeCatalog(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(sandbox.Launcher(FakeWorkerExe, "AllocateForever"), Kalei.FakeWorker.FakeCatalog.Create(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
         var options = new RequestOptions { Timeout = TimeSpan.FromSeconds(60), MemoryLimitBytes = 256L * 1024 * 1024 };
 
         var outcome = await session.RunAsync(s_probe, options, null, TestContext.Current.CancellationToken);
@@ -204,7 +200,7 @@ public sealed class SandboxLauncherTests(SandboxFixture sandbox) : IClassFixture
     public async Task RequestTimeout_EndsASpinningWorker_WithETime()
     {
         var launcher = new RecordingLauncher(sandbox.Launcher(FakeWorkerExe, "SpinAfterHandshake"));
-        var session = new WorkerSession(launcher, new FakeCatalog(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
         var clock = Stopwatch.StartNew();
 
         var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(2) }, null, TestContext.Current.CancellationToken);
@@ -219,7 +215,7 @@ public sealed class SandboxLauncherTests(SandboxFixture sandbox) : IClassFixture
     public async Task W16_AWorkerThatSendsNoHeartbeat_IsKilledWithinTenSeconds()
     {
         var launcher = new RecordingLauncher(sandbox.Launcher(FakeWorkerExe, "StallAfterHello"));
-        var session = new WorkerSession(launcher, new FakeCatalog(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
         var clock = Stopwatch.StartNew();
 
         var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromMinutes(5) }, null, TestContext.Current.CancellationToken);
@@ -234,7 +230,7 @@ public sealed class SandboxLauncherTests(SandboxFixture sandbox) : IClassFixture
     public async Task W16_Cancel_EndsAWorkerThatIgnoresIt_AfterTheGracePeriod()
     {
         var launcher = new RecordingLauncher(sandbox.Launcher(FakeWorkerExe, "Heartbeats"));
-        var session = new WorkerSession(launcher, new FakeCatalog(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
         using var cancel = new CancellationTokenSource();
         cancel.CancelAfter(TimeSpan.FromSeconds(1.5));
         var clock = Stopwatch.StartNew();
@@ -304,7 +300,7 @@ public sealed class SandboxLauncherTests(SandboxFixture sandbox) : IClassFixture
     {
         var launcher = sandbox.Launcher(Path.Combine(AppContext.BaseDirectory, "no-such-worker.exe"));
         var log = new BuiltinWorkerTests.NoLog();
-        var session = new WorkerSession(launcher, new FakeCatalog(), log, WatchdogTimes.Default);
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), log, WatchdogTimes.Default);
 
         var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(5) }, null, TestContext.Current.CancellationToken);
 
@@ -323,7 +319,7 @@ public sealed class SandboxLauncherTests(SandboxFixture sandbox) : IClassFixture
         var log = new BuiltinWorkerTests.NoLog();
         try
         {
-            var session = new WorkerSession(launcher, new FakeCatalog(), log, WatchdogTimes.Default);
+            var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), log, WatchdogTimes.Default);
 
             var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(5) }, null, TestContext.Current.CancellationToken);
 

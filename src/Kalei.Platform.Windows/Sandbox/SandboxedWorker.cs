@@ -45,20 +45,20 @@ internal sealed class SandboxedWorker : IWorkerProcess
             lock (_gate)
             {
                 // The job posts a message when it ends the process for a limit, before the process is gone.
-                while (!_disposed && _cause == WorkerEndCause.None
+                while (!_disposed && _cause is WorkerEndCause.None or WorkerEndCause.MemoryPeak
                     && Native.GetQueuedCompletionStatus(_port, out var message, out _, out _, 0))
                 {
                     _cause = message switch
                     {
                         Native.JobMsgProcessMemoryLimit or Native.JobMsgJobMemoryLimit => WorkerEndCause.MemoryLimit,
                         Native.JobMsgEndOfJobTime => WorkerEndCause.TimeLimit,
-                        _ => WorkerEndCause.None,
+                        _ => _cause,
                     };
                 }
 
                 if (!_disposed && _cause == WorkerEndCause.None && _exit.Task.IsCompleted && PeakMemoryReachedTheGcLimit())
                 {
-                    _cause = WorkerEndCause.MemoryLimit;
+                    _cause = WorkerEndCause.MemoryPeak;
                 }
 
                 return _cause;

@@ -55,15 +55,24 @@ public sealed class WorkerSession(ISandboxLauncher launcher, IModuleCatalog cata
         }
     }
 
-    /// <summary>A Worker that vanished because the sandbox ended it for a limit is E_MEM or E_TIME, not E_CRASH.</summary>
-    private static RequestOutcome BlameTheSandbox(RequestOutcome outcome, WorkerEndCause cause) => outcome.Error == ErrorCode.Crash
-        ? cause switch
+    /// <summary>
+    /// The sandbox knows why a Worker ended; the Worker may not. One that vanished because the sandbox ended it for a limit is E_MEM or
+    /// E_TIME, not E_CRASH. And an engine whose native allocation failed at the memory cap reports an ordinary error ("corrupt", "I/O"):
+    /// when the Job itself said the cap was reached (its message, <see cref="WorkerEndCause.MemoryLimit"/>), that error is E_MEM. A peak
+    /// near the cap without that message (<see cref="WorkerEndCause.MemoryPeak"/>) is only an inference and may turn a vanished Worker
+    /// into E_MEM, never a Worker's own honest error: a large corrupt file stays E_CORRUPT. A Worker cannot gain anything by this.
+    /// </summary>
+    private static RequestOutcome BlameTheSandbox(RequestOutcome outcome, WorkerEndCause cause) => outcome.Error switch
+    {
+        ErrorCode.Crash => cause switch
         {
-            WorkerEndCause.MemoryLimit => outcome with { Error = ErrorCode.Mem },
+            WorkerEndCause.MemoryLimit or WorkerEndCause.MemoryPeak => outcome with { Error = ErrorCode.Mem },
             WorkerEndCause.TimeLimit => outcome with { Error = ErrorCode.Time },
             _ => outcome,
-        }
-        : outcome;
+        },
+        ErrorCode.Corrupt or ErrorCode.Io when cause == WorkerEndCause.MemoryLimit && outcome.Reason is null => outcome with { Error = ErrorCode.Mem },
+        _ => outcome,
+    };
 
     /// <summary>The state of one request. Single use.</summary>
     private sealed class Conversation(IWorkerProcess process, IpcMessage request, RequestOptions options, IModuleCatalog catalog,

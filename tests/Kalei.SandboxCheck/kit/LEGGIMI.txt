@@ -4,6 +4,9 @@ VM: Hyper-V "Kalei-Win10-Ref" (Windows 10 22H2, 2 vCPU, 4 GB). Il kit NON richie
 Kit NUOVO e separato dai precedenti (E:\KaleiVM, E:\KaleiVM-W7): non li usa e non li tocca.
 La VM ora entra senza password: questo kit NON usa accesso automatico, UAC, segreti LSA o password.
 
+NOTA TICKET 09a: il Worker del kit e' quello distribuito, trimmed e ReadyToRun (E:\KaleiVM-09a-r2r, vedi build-kit.ps1).
+  Il numero da confermare e' "statisticheFreddoDopoStart" del report: sulla VM il Worker 07b (senza libvips, senza ReadyToRun) era a 720 ms.
+
 COSA FA
   1. Ambiente: versione di Windows, CPU, RAM, Defender, servizi del firewall.
   2. Primo avvio del Worker dopo la copia (i file sono nuovi e Defender li scansiona) e set-up della sandbox

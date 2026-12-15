@@ -31,7 +31,13 @@ public sealed record WorkerStart
 public enum WorkerEndCause
 {
     None,
+
+    /// <summary>The sandbox said so itself (the Job posted its memory-limit message): a fact.</summary>
     MemoryLimit,
+
+    /// <summary>No message, but the Worker ended with a peak near the cap (the .NET GC throws before the kernel sees a violation): an inference.</summary>
+    MemoryPeak,
+
     TimeLimit,
 }
 

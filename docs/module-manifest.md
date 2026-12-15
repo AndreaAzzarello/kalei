@@ -29,6 +29,12 @@ Every Module, built-in or optional, is described by a `module.json`; the Core bu
 }
 ```
 
+## Where the built-in manifests live, and how they are read (ticket 09a)
+- Source: `src/Kalei.Worker.Builtin/Modules/<id>/module.json`, one folder per Module, the folder named as the Module `id`. The build ships each file **twice**: next to the Worker executable as `modules/<id>/module.json`, which the Core reads with the loader (`ModuleCatalog.LoadFolder`, `ModuleManifestLoader`), and embedded in the executable, which the Worker reads to build its `Hello`. A manifest changed on disk after the build therefore gives a `Hello` the Core refuses (`E_PROTOCOL`, `BadValue`), and no request is sent.
+- A Module is declared in `Hello` only if the Worker has an engine for it; a manifest with no engine, or an engine with no manifest, stops the Worker from starting.
+- The loader refuses: a `limits` field, any unknown member at any depth, a duplicate key, a null or missing required member, `protocol` other than 1, an `id`, `version` or `worker` outside the `Hello` patterns, a file over 256 KB, a pair from a Format that is not `read` or to one that is not `write` (or listed twice), a pair Option that the manifest does not define, and any Option that breaks the type system below. The message of a refusal names the rule, never the input.
+- An `enum` Option lists `values` as `{ "value": "a", "label": "option.mode.a" }`; `default` is one of the values or `null`.
+
 ## Options type system
 `type` is one of `bool`, `int` (with `min`, `max`), `enum` (with `values`, each with a `label` key), `string` (with `pattern` and `maxLength`, at most 256: the IPC caps a `Convert` frame, see [ipc-spec](ipc-spec.md)). `control` is a hint for the Advanced panel (`toggle`, `slider`, `number`, `dropdown`, `text`). `label` and enum labels are resource keys, never display text (English and Italian live in the app's string tables). `default: null` means "not set". The Advanced panel shows only the options listed for the selected pair and a "Reset to defaults". The Core validates every value against the type before sending `Convert`; the Worker validates again.
 

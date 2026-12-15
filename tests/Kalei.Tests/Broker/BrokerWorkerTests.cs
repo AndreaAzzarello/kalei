@@ -15,15 +15,9 @@ namespace Kalei.Tests.Broker;
 /// inherited Output handle. Whatever the Worker does, no partial file and no entry is left, and a success leaves one file.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class BrokerWorkerTests(SandboxFixture sandbox) : IClassFixture<SandboxFixture>, IDisposable
+[Collection(SandboxTests.Name)]
+public sealed class BrokerWorkerTests(SandboxFixture sandbox) : IDisposable
 {
-    private sealed class Catalog : IModuleCatalog
-    {
-        public bool HasModule(string id, string version) => id == "images" && version == "1.0.0";
-
-        public bool HasFormat(string id) => id is "png" or "webp";
-    }
-
     private readonly TempFolder _root = new();
 
     private static string FakeWorkerExe => Path.Combine(AppContext.BaseDirectory, "Kalei.FakeWorker.exe");
@@ -40,7 +34,7 @@ public sealed class BrokerWorkerTests(SandboxFixture sandbox) : IClassFixture<Sa
         var source = PngFile.Make(_root.Path);
         var before = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)));
         using var job = new FileBroker(new ConversionJournal(JournalFolder)).Open(source, OutputFolder, "png", "webp");
-        var session = new WorkerSession(sandbox.Launcher(FakeWorkerExe, $"write:{kind}"), new Catalog(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(sandbox.Launcher(FakeWorkerExe, $"write:{kind}"), Kalei.FakeWorker.FakeCatalog.Create(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
         var request = new ConvertMessage
         {
             From = "png",

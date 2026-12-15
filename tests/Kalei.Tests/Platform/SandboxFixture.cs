@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using Kalei.Platform.Windows.Sandbox;
+using Xunit;
 
 namespace Kalei.Tests.Platform;
 
@@ -25,4 +26,14 @@ public sealed class SandboxFixture : IDisposable
     public WindowsSandboxLauncher Launcher(string workerExe, params string[] leadingArguments) => new(Setup, workerExe, leadingArguments);
 
     public void Dispose() => Setup.Remove();
+}
+
+/// <summary>
+/// One sandbox set-up for every test class that starts a real Worker. The grant on the Worker folder is one shared entry (ALL APPLICATION
+/// PACKAGES): a fixture per class removed it when the first class finished, while another class's Workers were still starting.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class SandboxTests : ICollectionFixture<SandboxFixture>
+{
+    public const string Name = "Sandbox";
 }

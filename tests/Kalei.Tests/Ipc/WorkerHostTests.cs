@@ -55,7 +55,7 @@ public sealed class WorkerHostTests
             _write = _toWorker.Writer.AsStream();
             var fromWorker = _fromWorker.Reader.AsStream();
             _read = new FrameReader(fromWorker, Direction.ToCore);
-            Run = new WorkerHost(_toWorker.Reader.AsStream(), _fromWorker.Writer.AsStream(), handler, heartbeat)
+            Run = new WorkerHost(_toWorker.Reader.AsStream(), _fromWorker.Writer.AsStream(), handler, s_modules, heartbeat)
                 .RunAsync(TestContext.Current.CancellationToken)
                 .ContinueWith(async t =>
                 {
@@ -81,6 +81,8 @@ public sealed class WorkerHostTests
         public Task CloseAsync() => _toWorker.Writer.CompleteAsync().AsTask();
     }
 
+    private static readonly IReadOnlyList<ModuleInfo> s_modules = [new() { Id = "images", Version = "1.0.0" }];
+
     private static readonly TimeSpan s_fast = TimeSpan.FromMilliseconds(50);
 
     [Fact]
@@ -91,7 +93,7 @@ public sealed class WorkerHostTests
         var hello = Assert.IsType<HelloMessage>(await core.ReadAsync());
 
         Assert.Equal(IpcLimits.ProtocolVersion, hello.Protocol);
-        Assert.Equal(BuiltinModules.All.Select(m => (m.Id, m.Version)), hello.Modules!.Select(m => (m.Id, m.Version)));
+        Assert.Equal(s_modules.Select(m => (m.Id, m.Version)), hello.Modules!.Select(m => (m.Id, m.Version)));
         await core.CloseAsync();
         Assert.Equal(2, await core.Run); // the Core went away: nothing to do
     }

@@ -30,14 +30,14 @@ internal sealed class DependencyRules
     public static DependencyRules Core { get; } = new(
         forbiddenTypePrefixes: ["System.Net.", "System.Diagnostics.Process", "System.IO.Pipes.", "Microsoft.Win32."],
         allowedTypePrefixes: ["Microsoft.Win32.SafeHandles."],
-        forbiddenAssemblyPrefixes: ["System.Net.", "System.Diagnostics.Process", "System.IO.Pipes", "Microsoft.Win32.Registry"],
+        forbiddenAssemblyPrefixes: ["System.Net.", "System.Diagnostics.Process", "System.IO.Pipes", "Microsoft.Win32.Registry", "NetVips"],
         forbidNativeCalls: true);
 
     /// <summary>App: no System.Net.* (S5, S6: no outbound network call).</summary>
     public static DependencyRules App { get; } = new(
         forbiddenTypePrefixes: ["System.Net."],
         allowedTypePrefixes: [],
-        forbiddenAssemblyPrefixes: ["System.Net."],
+        forbiddenAssemblyPrefixes: ["System.Net.", "NetVips"], // S3: only a Worker parses untrusted content
         forbidNativeCalls: false);
 
     /// <summary>Donut: pure library, no UI, no operating-system API, no other project of the solution.</summary>

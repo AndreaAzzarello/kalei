@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Worker executable for the built-in Modules. Published self-contained and trimmed, not AOT (ADR 0001):
+  <!-- Worker executable for the built-in Modules. Published self-contained, trimmed and ReadyToRun, not AOT (ADR 0001):
        dotnet publish -c Release -r win-x64 (self-contained) -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <PublishReadyToRun>true</PublishReadyToRun>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <!-- Allowed only while every number and date is parsed and formatted with NumberFormatInfo / DateTimeFormatInfo
@@ -13,6 +14,26 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Kalei.Core\Kalei.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Engine of the images Module (libvips, LGPL, dynamic). Only this executable may reference it (S3: the Core and the App decode nothing). -->
+    <PackageReference Include="NetVips" />
+    <PackageReference Include="NetVips.Native.win-x64" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A published (RID-specific) Worker has libvips next to the exe. The sandbox may read the files of that folder, not its subfolders
+         (SandboxSetup), so a plain build, which the tests use, gets the same flat layout instead of runtimes\win-x64\native. -->
+    <None Include="$(PkgNetVips_Native_win-x64)\runtimes\win-x64\native\libvips-42.dll" Link="libvips-42.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The manifests of the built-in Modules (docs/module-manifest.md). Twice, on purpose: next to the exe, where the Core reads them
+         with the same loader as an Optional module's, and inside the exe, where the Worker takes its Hello from, so that a manifest
+         changed on disk after the build shows up as a Hello the Core refuses. -->
+    <None Include="Modules\**\module.json" Link="modules\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Modules\**\module.json" LogicalName="modules/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -6,7 +6,7 @@ namespace Kalei.Worker.Builtin;
 /// The Worker's side of docs/ipc-spec.md: Hello first (before any engine is touched), one request, heartbeats while it runs,
 /// the final frame. It distrusts the Core too: any frame that breaks the protocol ends it with code 2, unanswered.
 /// </summary>
-internal sealed class WorkerHost(Stream fromCore, Stream toCore, IRequestHandler handler, TimeSpan heartbeatInterval)
+internal sealed class WorkerHost(Stream fromCore, Stream toCore, IRequestHandler handler, IReadOnlyList<ModuleInfo> modules, TimeSpan heartbeatInterval)
 {
     public const int Done = 0;
     public const int ProtocolError = 2;
@@ -18,7 +18,7 @@ internal sealed class WorkerHost(Stream fromCore, Stream toCore, IRequestHandler
         var reader = new FrameReader(fromCore, Direction.ToWorker);
         try
         {
-            await FrameWriter.WriteAsync(toCore, new HelloMessage { Protocol = IpcLimits.ProtocolVersion, Worker = s_workerId, Modules = BuiltinModules.All }, cancellationToken)
+            await FrameWriter.WriteAsync(toCore, new HelloMessage { Protocol = IpcLimits.ProtocolVersion, Worker = s_workerId, Modules = modules }, cancellationToken)
                 .ConfigureAwait(false);
 
             if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false) is not { Message: HelloMessage { Protocol: IpcLimits.ProtocolVersion } })
@@ -59,7 +59,16 @@ internal sealed class WorkerHost(Stream fromCore, Stream toCore, IRequestHandler
             return await next.ConfigureAwait(false) is { Message: CancelMessage } ? Done : ProtocolError;
         }
 
-        await FrameWriter.WriteAsync(toCore, await work.ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        var answer = await work.ConfigureAwait(false);
+        if (answer is PreviewPixels preview)
+        {
+            await FrameWriter.WritePreviewDataAsync(toCore, preview.Width, preview.Height, preview.Bgra, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await FrameWriter.WriteAsync(toCore, answer, cancellationToken).ConfigureAwait(false);
+        }
+
         return Done;
     }
 
