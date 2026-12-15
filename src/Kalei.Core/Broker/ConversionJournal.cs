@@ -93,7 +93,7 @@ public sealed class ConversionJournal(string folder)
     }
 
     // A file or a link is deleted (a link is deleted, never followed); a real folder is not ours and is left.
-    private static bool TryDelete(string path, out bool removed)
+    internal static bool TryDelete(string path, out bool removed)
     {
         removed = false;
         try
@@ -143,6 +143,13 @@ public sealed class JournalEntry(FileStream stream, string path) : IDisposable
         _done = true;
         stream.Dispose();
         File.Delete(path);
+    }
+
+    /// <summary>Closes the entry and keeps it: the temporary file could not be removed now and the next start will retry.</summary>
+    public void Leave()
+    {
+        _done = true;
+        stream.Dispose();
     }
 
     public void Dispose() => Complete();
