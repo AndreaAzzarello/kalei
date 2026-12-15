@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection.PortableExecutable;
 using System.Runtime.Versioning;
 using System.Text.Json;
+using Kalei.Platform.Windows;
 using Xunit;
 
 namespace Kalei.Tests.App;
@@ -38,22 +39,29 @@ public sealed class PublishedAppTests : IDisposable
         return folder?.FullName ?? throw new InvalidOperationException("Kalei.slnx not found above the test folder.");
     }
 
-    [Fact]
-    public async Task The_published_App_starts_draws_and_closes_itself_with_both_languages_inside()
+    private static async Task PublishAsync(string project, string output)
     {
         var publish = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-        foreach (var argument in new[] { "publish", Path.Combine(RepositoryRoot(), "src", "Kalei.App"), "-c", "Release", "-r", "win-x64", "--self-contained", "-p:TreatWarningsAsErrors=true", "-o", _folder })
+        foreach (var argument in new[] { "publish", Path.Combine(RepositoryRoot(), project), "-c", "Release", "-r", "win-x64", "--self-contained", "-p:TreatWarningsAsErrors=true", "-o", output })
         {
             publish.ArgumentList.Add(argument);
         }
 
-        using (var build = Process.Start(publish)!)
-        {
-            var output = build.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
-            var errors = build.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-            await build.WaitForExitAsync(TestContext.Current.CancellationToken);
-            Assert.True(build.ExitCode == 0, "dotnet publish failed:\n" + await output + await errors);
-        }
+        using var build = Process.Start(publish)!;
+        var text = build.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var errors = build.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await build.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Assert.True(build.ExitCode == 0, $"dotnet publish of {project} failed:\n" + await text + await errors);
+    }
+
+    [Fact]
+    public async Task The_published_App_starts_draws_and_closes_itself_with_both_languages_inside()
+    {
+        // The Worker goes into worker\ next to the App, as it ships (owner decision, ticket 10a): the clean-up command works on that folder.
+        await PublishAsync(Path.Combine("src", "Kalei.App"), _folder);
+        await PublishAsync(Path.Combine("src", "Kalei.Worker.Builtin"), Path.Combine(_folder, "worker"));
+        // Portable: the data (journal) is under this folder, never in the real %LOCALAPPDATA% of whoever runs the test.
+        await File.WriteAllTextAsync(Path.Combine(_folder, WindowsInstallerLayout.PortableMarker), string.Empty, TestContext.Current.CancellationToken);
 
         var exe = Path.Combine(_folder, "Kalei.App.exe");
         using (var reader = new PEReader(File.OpenRead(Path.Combine(_folder, "Kalei.App.dll"))))
@@ -91,6 +99,7 @@ public sealed class PublishedAppTests : IDisposable
             // The first start made the AppContainer profile of the Worker: take it away, as the uninstaller does.
             using var clean = Process.Start(new ProcessStartInfo(exe, ["--remove-sandbox"]) { UseShellExecute = false })!;
             await clean.WaitForExitAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(0, clean.ExitCode);
         }
     }
 }
