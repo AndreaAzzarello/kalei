@@ -86,6 +86,18 @@ public sealed class ConvertLimitsTests : IDisposable
         Record($"250 MP PNG: Probe {probeSeconds:F1} s (timeout {IpcLimits.ProbeTimeout.TotalSeconds:F0} s), Preview 512 px {previewSeconds:F1} s (timeout {IpcLimits.PreviewTimeout.TotalSeconds:F0} s)");
     }
 
+    [Fact]
+    public async Task A_truncated_picture_at_the_pixel_limit_is_corrupt_not_a_lack_of_memory()
+    {
+        // a conversion that needs 1 to 1.5 GB of the 2 GB cap crosses the 70% line the sandbox uses to say "the cap ended it": a corrupt file must not read as E_MEM
+        var source = _kit.Truncated(await MakeLimitPictureAsync("png"), 0.95, "limit-cut.png");
+
+        var result = await _kit.ConvertAsync(source, "webp");
+
+        Record($"250 MP PNG cut at 95% to webp: {result.Error}");
+        Assert.Equal(ErrorCode.Corrupt, result.Error);
+    }
+
     /// <summary>A solid picture of 249,987,721 pixels (the largest square under the 250 MP default) in the given Format, a few MB on disk.</summary>
     private async Task<string> MakeLimitPictureAsync(string format)
     {

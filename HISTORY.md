@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09a, closing checks
+- Corrected after review: the ReadyToRun figures are "total" (from before the process starts to the Hello, the metric of the 206 ms of 07b), now with the "after `Start`" figures beside them and a second run of the first-start sample (333 and 697 ms not ReadyToRun, 141 and 260 ms ReadyToRun: it varies). Removed a claim about 16-bit sources that was not measured. New test: a 250 MP PNG cut at 95% to WebP ends `E_CORRUPT`, not `E_MEM`.
+- The security audit was one focused source pass, not the full multi-agent workflow of the skill.
+- Not done as planned: no separate test that the Worker writes no temporary file (S7); the sandbox forbids it and the 250 MP runs did not need one.
+
 ## 2026-12-15 — Ticket 09a, step 9: security audit of the images Worker and the manifest loader
 - Focused source review (ImagesEngine, LibVipsSetup, NotingStream, EngineRegistry, WorkerHost, ModuleManifestLoader, ModuleCatalog, ConversionRunner, the new `BlameTheSandbox` rule), no target code run beyond the existing tests. **No finding of medium severity or higher, so no fix commit.**
 - Checked and found sound: loaders fail closed (unresolved name ends the set-up, tested by behaviour); pixel limit and target-side limits read from the header of the first page before any pixel; hard maximums compiled into the Worker, never from a manifest; Preview `maxSize` bounded by the validator on both sides; manifest cap 256 KB, depth 8, duplicate keys, unknown members and string-pattern regex timeout (100 ms); catalog refuses links and a folder name that is not the Module id; the Job-based E_MEM rule can only choose among failures, so a hostile Worker gains nothing.
@@ -14,12 +19,13 @@ Dated entries, newest first, 5–8 lines each, updated at every commit. No sensi
 - Ticket 09b: criterion 1 done in 09a; the rule "GPS out, the rest kept" replaces `keep none`; two side effects of `keep none` to fix with tests (orientation not applied to a JPEG, ICC profile lost). Ticket 25: `E_PIXELS` message must cover "too large for the target Format".
 
 ## 2026-12-15 — Ticket 09a, step 7: ReadyToRun or not, measured (decision left to the owner)
-- Measured on this PC (Windows 11, Defender on), the Worker as shipped (trimmed, self-contained, with libvips), in the real sandbox, from the launcher's return to the Hello, 10 warm starts after the first:
+- Measured on this PC (Windows 11, Defender on), the Worker as shipped (trimmed, self-contained, with libvips), in the real sandbox, from just before the launcher starts the process to the Hello ("total", the metric of the 206 ms warm of 07b; after `Start` alone is about 10 ms less when warm), medians of 10 warm starts after the first (measured twice: the second run gave the same warm figures):
 
   | | not ReadyToRun (now) | ReadyToRun |
   |---|---|---|
-  | first start after the copy | 333 ms | 141 ms |
-  | Hello, warm, median (min to max) | 250 ms (246 to 264) | 100 ms (98 to 102) |
+  | first start after the copy, total (one sample per run, two runs: 333 and 697 ms; 141 and 260 ms) | 333 to 697 ms | 141 to 260 ms |
+  | Hello, warm, total, median (min to max) | 249 ms (245 to 260) | 101 ms (97 to 105) |
+  | Hello, warm, after `Start` only, median | 238 ms | 90 ms |
   | one small conversion end to end (start, Hello, libvips, PNG to WebP, commit), median | 341 ms | 147 ms |
   | Worker folder | 38.6 MB | 44.1 MB |
   | Worker zipped | 17.5 MB | 20.1 MB (+2.6 MB) |
@@ -28,9 +34,10 @@ Dated entries, newest first, 5–8 lines each, updated at every commit. No sensi
 
 ## 2026-12-15 — Ticket 09a, step 6: limits with libvips' own allocations, 250 MP, Probe and Preview times
 - **Memory ceiling with native allocations (postponed by 07b):** a 64 MP PNG to WebP under a 200 MB cap: libvips' allocation failed at the Job cap, the kernel posted `JOB_OBJECT_MSG_PROCESS_MEMORY_LIMIT` (9) in all 3 runs where the signal was logged (and `E_MEM` came out in 8 of 8 runs; not the 70% peak fallback), and the Worker answered with an ordinary error (`E_CORRUPT`): the Worker did not crash and the App was fine, but the label was wrong. New Core rule in `WorkerSession.BlameTheSandbox`: `E_CORRUPT` or `E_IO` from a Worker whose Job reached the cap is `E_MEM` (a success, `E_TIME`, `E_CANCELLED` and protocol events are untouched). Unit test written first (red), sandbox test now asserts `E_MEM`. Written in architecture.md ("Limits") and ipc-spec ("Error codes"). **Decision for the owner to confirm.**
-- **Criterion 5, measured on this PC (Windows 11), a solid 15,811 x 15,811 picture (249,987,721 px) in the real sandbox with the default 2 GB:** PNG to WebP 5.9 s, PNG to JPG 0.6 s, PNG to TIFF 0.5 s, TIFF to PNG 0.6 s. All within the 2 minutes of the table. The Limits table does not change. Smallest cap that works, measured: WebP needs between 1 GB (`E_MEM`, clean) and 1.5 GB; JPG, PNG and TIFF pass at 256 MB. 2 GB leaves WebP a margin of a quarter; a 16-bit RGBA source would double the pixels in memory and end with `E_MEM` (clean).
+- **Criterion 5, measured on this PC (Windows 11), a solid 15,811 x 15,811 picture (249,987,721 px) in the real sandbox with the default 2 GB:** PNG to WebP 5.9 s, PNG to JPG 0.6 s, PNG to TIFF 0.5 s, TIFF to PNG 0.6 s. All within the 2 minutes of the table. The Limits table does not change. Smallest cap that works, measured: WebP needs between 1 GB (`E_MEM`, clean) and 1.5 GB; JPG, PNG and TIFF pass at 256 MB. 2 GB leaves WebP a margin of a quarter; memory was measured on a solid picture only; a photograph or a 16-bit source may need more (not measured).
 - Probe 0.2 s and Preview (512 px) 0.8 s on the same picture, against 10 s and 30 s: the initial timeouts stay. Caveat: a solid picture inflates fast; a photograph of the same size decodes slower (not measured here).
 - S7 (temporary files only in Kalei's folder): the Worker's `TEMP` and `TMP` point to a folder the AppContainer cannot write, and access is sequential; the 250 MP runs, which are the ones that would spill, succeeded, so no spill was needed. There is no separate test of "no file written" (the sandbox is what stops one).
+- A 250 MP PNG cut at 95% converted to WebP ends `E_CORRUPT`, not `E_MEM` (test): the new rule does not turn a large corrupt file into "not enough memory" on a solid picture; the 70% peak fallback of the sandbox could still do it for a file that needs 1.4 GB or more (to confirm with the owner: narrower option, remap only on the kernel message).
 - Under a 128 MB cap (below what the runtime and libvips need to start) a JPG conversion ended with `E_TIME` after 10 s (heartbeat) instead of `E_MEM`: a limit no user is offered, noted only.
 
 ## 2026-12-15 — Ticket 09a, step 4: Probe and Preview for images
