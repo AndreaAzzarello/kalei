@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 #10 — Ticket 08, step 2: the journal
+- `ConversionJournal`: one `<guid>.entry` file per Conversion in `<data>/journal`, holding the Output folder, written with write-through and kept open with no sharing until `Complete`. It is written before the temporary file exists. `Recover` deletes exactly `.kalei-<guid>.tmp` in the recorded folder (the guid comes from the entry name: no wildcard, nothing recursive); a link or junction with that name is removed and never followed; a real folder with that name is left; an entry that cannot be opened belongs to a running Kalei and is skipped; a relative path or a name that is not a guid deletes nothing. 11 tests, written first (crash, decoy files, live entry, hostile entries, junction and symbolic link: both ran).
+
 ## 2026-12-15 #10 — Ticket 08, step 1: safe Output names
 - `OutputName.Stem` keeps only the last path segment, turns `<>:"/\|?*` and control characters into `_`, drops trailing dots and spaces, prefixes device names (CON, PRN, AUX, NUL, COM0-9, LPT0-9 with the superscript digits, with or without extension) with `_`, cuts at 200 characters without splitting a surrogate pair, and falls back to `output`. `OutputName.Candidate` gives `stem.ext`, then `stem (n).ext`; the extension must be a Format id (1 to 8 of a-z, 0-9), never taken from the Source. 32 tests, written first.
 
