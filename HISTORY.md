@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a, step 4: the ViewModel of the main window
+- `MainViewModel` (no window code): states Empty, FileDropped, TargetChosen; card (name, real Format, size in the language, Category, notices, preview or none), target list from the manifests with the preselected one, plain messages for an unknown file, an unreadable file, no sandbox and no manifests. Nothing is inspected before the start-up is ready; a newer drop replaces an older one still being read (the late answer is ignored).
+- With the preselection the target is chosen at once, so a dropped picture goes straight to TargetChosen with Convert enabled (three actions: drop, check, Convert); FileDropped stays for a file with no target.
+- Tests written first (15), all green. Choose files and the drop itself are View code (step 5).
+
 ## 2026-12-15 — Ticket 10a, step 3: English and Italian strings (criterion 5)
 - Mechanism: `Strings/en.txt` and `it.txt`, key=text lines embedded in `Kalei.App`, read once by `Localizer` into a dictionary. No resource manager, no satellite assembly, no reflection over names: nothing for the trimmer to remove and nothing to load at a cold start. This differs from a table in C# because settings.md says text never appears in code. Language: Italian for any `it*` system culture, English otherwise; sizes and numbers follow it.
 - Tests: same keys and same `{n}` places in both languages, no empty text, fallback to English, a missing key shows itself. The trimmed published build is checked in the closing steps (the published App is started in Italian).
