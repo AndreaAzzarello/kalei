@@ -2,6 +2,19 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09a, step 7: ReadyToRun or not, measured (decision left to the owner)
+- Measured on this PC (Windows 11, Defender on), the Worker as shipped (trimmed, self-contained, with libvips), in the real sandbox, from the launcher's return to the Hello, 10 warm starts after the first:
+
+  | | not ReadyToRun (now) | ReadyToRun |
+  |---|---|---|
+  | first start after the copy | 333 ms | 141 ms |
+  | Hello, warm, median (min to max) | 250 ms (246 to 264) | 100 ms (98 to 102) |
+  | one small conversion end to end (start, Hello, libvips, PNG to WebP, commit), median | 341 ms | 147 ms |
+  | Worker folder | 38.6 MB | 44.1 MB |
+  | Worker zipped | 17.5 MB | 20.1 MB (+2.6 MB) |
+
+  So ReadyToRun takes about 60% off the start and off a small conversion, for 2.6 MB of zip. Not measured: the cold start on the reference VM (the 700 ms figure of 07b was a Worker with no libvips, on that VM). The kit builds both versions for it: `build-kit.ps1 -Target E:\KaleiVM-09a-plain` and `... -Target E:\KaleiVM-09a-r2r -ReadyToRun` (each is the 07b kit, about 45 minutes). The csproj is not changed.
+
 ## 2026-12-15 — Ticket 09a, step 6: limits with libvips' own allocations, 250 MP, Probe and Preview times
 - **Memory ceiling with native allocations (postponed by 07b):** a 64 MP PNG to WebP under a 200 MB cap: libvips' allocation failed at the Job cap, the kernel posted `JOB_OBJECT_MSG_PROCESS_MEMORY_LIMIT` (9) in all 3 runs where the signal was logged (and `E_MEM` came out in 8 of 8 runs; not the 70% peak fallback), and the Worker answered with an ordinary error (`E_CORRUPT`): the Worker did not crash and the App was fine, but the label was wrong. New Core rule in `WorkerSession.BlameTheSandbox`: `E_CORRUPT` or `E_IO` from a Worker whose Job reached the cap is `E_MEM` (a success, `E_TIME`, `E_CANCELLED` and protocol events are untouched). Unit test written first (red), sandbox test now asserts `E_MEM`. Written in architecture.md ("Limits") and ipc-spec ("Error codes"). **Decision for the owner to confirm.**
 - **Criterion 5, measured on this PC (Windows 11), a solid 15,811 x 15,811 picture (249,987,721 px) in the real sandbox with the default 2 GB:** PNG to WebP 5.9 s, PNG to JPG 0.6 s, PNG to TIFF 0.5 s, TIFF to PNG 0.6 s. All within the 2 minutes of the table. The Limits table does not change. Smallest cap that works, measured: WebP needs between 1 GB (`E_MEM`, clean) and 1.5 GB; JPG, PNG and TIFF pass at 256 MB. 2 GB leaves WebP a margin of a quarter; a 16-bit RGBA source would double the pixels in memory and end with `E_MEM` (clean).
