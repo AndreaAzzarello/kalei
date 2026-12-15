@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 #68 — UX ideas from FLIP: evaluation and placement (documents only)
+- Window edge (2 px solid border: accent while dragging, accent + check + "Converted" in Done, error colour + icon in Error): **1.0**, as criteria in tickets 10b, 12b (W10 measured again with the edge on, frame2 ≤ 100 ms), 14b and 29. No glow, no DWM border attribute (Windows 11 only), no green (it equals the Spreadsheet accent). Screen edge only with the global Donut (1.2, note in ticket 34).
+- Space preview: **1.1**, new ticket 40 (issue #68), reuses the 512 px `PreviewData` already held (no new Worker, S1–S3 unchanged); larger needs IPC v2, not planned.
+- Back Face stays tied to the first Module with more than 8 targets (`av`). **Open conflict with ADR 0008:** Tab may never reach Kalei during an OLE drag (focus stays with the drag source); W11 in ticket 34 now measures Tab and wheel, fallback mouse-only. ADR 0008 unchanged until measured.
+- Not planned, with reasons in the PRD: hiding sensitive data, palette, local AI background, Whisper, Tobii eye tracking. FLIP credited in the README (EN, IT); no code or assets copied.
+
 ## 2026-11-16 #67 — Ticket 06, step 2: reader, MISMATCH, robustness tests and samples
 - `HeaderReader.Read` stops at 64 KB (tested on a synthetic 200 GB stream: exactly 65,536 bytes read; partial reads and empty streams handled). `FormatDetection.Classify` gives Format, Category (`image` or `other`) and the MISMATCH flag; the extension never changes the Format.
 - Fuzz: 10,000 inputs, seed `0x060006`, length 0 to 70,000, half with a mutated signature and extreme `ftyp` sizes: no exception, result always one of the nine ids or null. Same for empty, 1-byte, 64 KB, 64 KB + 1 and 1 MB inputs.

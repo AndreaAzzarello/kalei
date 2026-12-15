@@ -37,7 +37,7 @@ Same table layout as Part A. Run in ticket 34. They matter only for the Global D
 
 | ID | Test | Measure | Pass | Fail → fallback | Unblocks |
 |---|---|---|---|---|---|
-| W11 | Wheel during an in-app drag | mouse-wheel events reach the in-app Donut during an OLE drag | events arrive | not delivered → Face flip by Tab only in-app | ADR 0008 |
+| W11 | Wheel during an in-app drag | mouse-wheel events reach the in-app Donut during an OLE drag | events arrive | not delivered → mouse-only flip (wheel, or an edge zone); Tab only if it also arrives during the drag (to be measured, the focus may stay with the drag source) | ADR 0008 |
 | W11g | Wheel events reach the hook during a drag | wheel events seen by the minimal hook while a file drag is in progress | events arrive | not delivered → the global Donut has one Face | ADR 0009 |
 | W12 | Minimal mouse hook + non-activating overlay | gesture → overlay latency, cold start | ≤ 300 ms | slower → pre-started lightweight overlay; else 1.2 reduced | ADR 0009 |
 | W13 | Sentinel resident memory | private working set at rest, after 10 minutes | ≤ 20 MB | > 20 MB → look for what holds memory; if not fixable, residency stays off by default and the figure is published | ADR 0009 |

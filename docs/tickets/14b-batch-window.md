@@ -15,3 +15,4 @@ The user drops many files or a whole folder, sees one status per file and conver
 2. With 10,000 rows the window stays responsive: the UI thread is never blocked for more than 100 ms (frame-time probe) on the main reference machine (initial threshold; virtualised list).
 3. The Batch has one target Format; Cancel all and Retry failed buttons work.
 4. With mixed files the target list and the Donut offer the Format rule set; with none, "These files have no format in common. Convert them in separate groups." appears, the Donut does not open and nothing starts.
+5. A Batch with at least one failed file ends with the window edge in the error colour, an error icon and the text "N failed" ([design brief](../design-brief.md#window-edge)); with none failed it ends with the Done edge.
