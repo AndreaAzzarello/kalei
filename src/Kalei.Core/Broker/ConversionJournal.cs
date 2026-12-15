@@ -110,6 +110,13 @@ public sealed class ConversionJournal(string folder)
             }
             else
             {
+                // A Worker holds a read-write handle and so may mark its own Output read-only; that must not stop the clean-up.
+                // A link is never touched this way: SetAttributes on it could reach its target.
+                if (!isLink && attributes.HasFlag(FileAttributes.ReadOnly))
+                {
+                    File.SetAttributes(path, FileAttributes.Normal);
+                }
+
                 File.Delete(path);
                 removed = true;
             }

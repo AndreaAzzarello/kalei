@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Kalei.Core.Broker;
 using Kalei.Core.Ipc;
@@ -175,13 +176,13 @@ public sealed class FileBrokerTests : IDisposable
     {
         using var job = Open(MakeSource());
         var temp = Debris(OutputFolder).Single();
-        File.SetAttributes(temp, FileAttributes.ReadOnly); // stands in for a scanner or a lock: the delete fails
+        using var lingering = Native.Duplicate(job.Output); // stands in for a Worker or a scanner that still holds the file
 
         job.Abort();
 
         Assert.True(File.Exists(temp));
         Assert.Single(Directory.GetFiles(JournalFolder));
-        File.SetAttributes(temp, FileAttributes.Normal);
+        lingering.Dispose();
         Assert.Equal(1, new ConversionJournal(JournalFolder).Recover());
         AssertNothingLeft();
     }
@@ -398,4 +399,19 @@ public sealed class FileBrokerTests : IDisposable
         Assert.Throws<ArgumentException>(() => _broker.Open(MakeSource(), OutputFolder, "png", "../x"));
         AssertNothingLeft();
     }
+}
+
+#pragma warning disable SYSLIB1054, CA5392
+internal static class Native
+{
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DuplicateHandle(IntPtr sourceProcess, SafeFileHandle source, IntPtr targetProcess, out SafeFileHandle target, uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint options);
+
+    /// <summary>A second handle to the same open file (DUPLICATE_SAME_ACCESS): the file stays open after the first one is closed.</summary>
+    public static SafeFileHandle Duplicate(SafeFileHandle handle) =>
+        DuplicateHandle(GetCurrentProcess(), handle, GetCurrentProcess(), out var copy, 0, false, 2) ? copy : throw new IOException("DuplicateHandle failed");
 }

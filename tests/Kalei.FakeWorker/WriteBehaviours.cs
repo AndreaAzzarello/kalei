@@ -1,7 +1,10 @@
+using System.Runtime.InteropServices;
 using Kalei.Core.Ipc;
 using Microsoft.Win32.SafeHandles;
 
 namespace Kalei.FakeWorker;
+
+#pragma warning disable SYSLIB1054, CA5392 // test-only P/Invoke
 
 /// <summary>
 /// Workers that use the file handles of a Convert (ticket 08, W16). They run only in a real process: the handles exist only there.
@@ -11,6 +14,30 @@ namespace Kalei.FakeWorker;
 internal static class WriteBehaviours
 {
     public const int Bytes = 10_000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileBasicInfo
+    {
+        public long CreationTime;
+        public long LastAccessTime;
+        public long LastWriteTime;
+        public long ChangeTime;
+        public uint FileAttributes;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetFileInformationByHandle(SafeFileHandle file, int informationClass, ref FileBasicInfo info, uint size);
+
+    // What a compromised Worker can do with the Output handle it was given: mark the file read-only and hidden (times 0 = unchanged).
+    private static void MarkReadOnly(int handle)
+    {
+        var info = new FileBasicInfo { FileAttributes = 0x1 | 0x2 };
+        if (!SetFileInformationByHandle(new SafeFileHandle((IntPtr)handle, ownsHandle: false), 0, ref info, (uint)Marshal.SizeOf<FileBasicInfo>()))
+        {
+            throw new IOException("SetFileInformationByHandle failed: " + Marshal.GetLastWin32Error());
+        }
+    }
 
     public static async Task RunAsync(string kind, Stream fromCore, Stream toCore)
     {
@@ -54,6 +81,14 @@ internal static class WriteBehaviours
                 }
 
             case "crash": // ends before any final frame
+                break;
+            case "readonly": // makes the Output read-only and hidden, then fails: the Core must still be able to remove it
+                MarkReadOnly(convert.Output);
+                await FrameWriter.WriteAsync(toCore, new ErrorMessage { Code = ErrorCode.Io }, CancellationToken.None);
+                break;
+            case "readonly-result": // the same, then a success: the final file must not keep the attributes
+                MarkReadOnly(convert.Output);
+                await FrameWriter.WriteAsync(toCore, new ResultMessage { OutputBytes = Bytes }, CancellationToken.None);
                 break;
         }
     }

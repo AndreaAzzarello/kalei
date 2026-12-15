@@ -115,6 +115,24 @@ public sealed class BrokerWorkerTests(SandboxFixture sandbox) : IClassFixture<Sa
     }
 
     [Fact]
+    public async Task W16_A_Worker_that_marks_its_Output_read_only_cannot_stop_the_clean_up()
+    {
+        var (outcome, _, _) = await ConvertAsync("readonly");
+
+        Assert.Equal(ErrorCode.Io, outcome.Error);
+        AssertNoPartialFile();
+    }
+
+    [Fact]
+    public async Task A_Worker_that_marks_its_Output_read_only_and_hidden_does_not_pass_that_on_to_the_final_file()
+    {
+        var (outcome, final, _) = await ConvertAsync("readonly-result");
+
+        Assert.Null(outcome.Error);
+        Assert.Equal(default, File.GetAttributes(final!) & (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System));
+    }
+
+    [Fact]
     public async Task W16_A_Kalei_that_is_killed_in_the_middle_leaves_files_that_the_next_start_removes_and_nothing_else()
     {
         Directory.CreateDirectory(OutputFolder);

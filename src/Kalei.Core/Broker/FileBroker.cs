@@ -139,6 +139,7 @@ public sealed class BrokeredConversion : IDisposable
             RandomAccess.FlushToDisk(Output);
             Output.Dispose();
             Source.Dispose();
+            File.SetAttributes(_temp, FileAttributes.Normal); // the Worker may have made it read-only or hidden; the final file is plain
             for (var n = 0; n <= FileBroker.MaxClashNumber; n++)
             {
                 var target = Path.Combine(_folder, OutputName.Candidate(_stem, _extension, n));
