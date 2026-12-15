@@ -89,6 +89,39 @@ public sealed class ConversionJournalTests : IDisposable
     }
 
     [Fact]
+    public void An_entry_that_cannot_be_removed_neither_stops_the_recovery_nor_throws()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var tempA = Crashed(first);
+        var tempB = Crashed(second);
+        var stuck = Path.Combine(JournalFolder, $"{first:N}.entry");
+        File.SetAttributes(stuck, FileAttributes.ReadOnly); // stands in for a scanner or a lock on the entry
+
+        var removed = new ConversionJournal(JournalFolder).Recover();
+
+        File.SetAttributes(stuck, FileAttributes.Normal);
+        Assert.Equal(2, removed);
+        Assert.False(File.Exists(tempA));
+        Assert.False(File.Exists(tempB));
+    }
+
+    [Fact]
+    public void Finishing_a_Conversion_does_not_fail_because_its_entry_cannot_be_removed()
+    {
+        var entry = new ConversionJournal(JournalFolder).Begin(OutputFolder, Guid.NewGuid());
+        var path = Directory.GetFiles(JournalFolder).Single();
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+
+        entry.Complete();
+
+        File.SetAttributes(path, FileAttributes.Normal);
+        Assert.Single(Directory.GetFiles(JournalFolder)); // harmless: the next start removes it
+        Assert.Equal(0, new ConversionJournal(JournalFolder).Recover());
+        Assert.Empty(Directory.GetFiles(JournalFolder));
+    }
+
+    [Fact]
     public void A_missing_journal_folder_is_not_an_error() =>
         Assert.Equal(0, new ConversionJournal(JournalFolder).Recover());
 

@@ -45,14 +45,21 @@ public sealed class ConversionJournal(string folder)
         }
 
         var removed = 0;
-        foreach (var entry in Directory.EnumerateFiles(folder, "*" + EntryExtension))
+        try
         {
-            if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(entry), "N", out var id) || !TryRecover(entry, id, out var wasRemoved))
+            foreach (var entry in Directory.EnumerateFiles(folder, "*" + EntryExtension))
             {
-                continue;
-            }
+                if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(entry), "N", out var id) || !TryRecover(entry, id, out var wasRemoved))
+                {
+                    continue;
+                }
 
-            removed += wasRemoved ? 1 : 0;
+                removed += wasRemoved ? 1 : 0;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The journal folder cannot be read now: leave it for the next start. The message would hold a path (S10).
         }
 
         return removed;
@@ -88,8 +95,23 @@ public sealed class ConversionJournal(string folder)
             return false;
         }
 
-        File.Delete(entry);
+        TryDeleteEntry(entry);
         return true;
+    }
+
+    /// <summary>
+    /// A leftover entry is harmless (the next start finds no temporary file and removes it), so failing to remove one must never
+    /// stop a recovery or turn a finished Conversion into an error.
+    /// </summary>
+    internal static void TryDeleteEntry(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     // A file or a link is deleted (a link is deleted, never followed); a real folder is not ours and is left.
@@ -149,7 +171,7 @@ public sealed class JournalEntry(FileStream stream, string path) : IDisposable
 
         _done = true;
         stream.Dispose();
-        File.Delete(path);
+        ConversionJournal.TryDeleteEntry(path);
     }
 
     /// <summary>Closes the entry and keeps it: the temporary file could not be removed now and the next start will retry.</summary>

@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 #10 — Ticket 08, audit fix 2 (low) and documents
+- Removing a journal entry is now best effort: `Recover` no longer stops, nor throws an exception with a path in it, when one entry or the journal folder cannot be read or deleted; `JournalEntry.Complete` no longer turns a finished Conversion into `E_IO` after the rename. A leftover entry is harmless (the next start finds no temporary file). Two tests, red without the change.
+- `ipc-spec`: the Worker seeks to the start of the Source itself and never trusts the offset; `E_IO` now covers a Source that is missing or in use (the Broker's reason picks the wording). `ticket-0` W16: the start-up call of `Recover` is handed to ticket 10a (`Kalei.App` has no start-up path yet).
+- Audit, other points (no change): `CreateNew` over a dangling link created beforehand follows it (the temporary name is a random guid; the final rename never follows); on POSIX the Source can change during a Conversion (shortcut note in the code); the Broker does not cap the Output size (S2 limits, ticket 09a).
+
 ## 2026-12-15 #10 — Ticket 08, security audit fix 1 (medium): a Worker could block every clean-up
 - Audit of the Broker and the journal (manual, focused; threat model: contents and Worker untrusted, other processes of the same user out of scope). Finding, proved in the real sandbox: the Output handle is read-write, so the Worker can mark its own file read-only and hidden through it (`SetFileInformationByHandle`); then `Abort` and `Recover` could not delete it (the partial file would stay for ever) and the final file kept the attributes. Fix: `TryDelete` clears ReadOnly on a file before deleting it (never on a link: that could reach its target); `Commit` resets the attributes of the temporary file before the rename. Two tests (Worker marks Output read-only then fails; then succeeds), written first and red before the fix; the "cannot delete" test now holds the file with a duplicated handle, as a lingering Worker or scanner would.
 
