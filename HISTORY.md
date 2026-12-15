@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09a, step 9: security audit of the images Worker and the manifest loader
+- Focused source review (ImagesEngine, LibVipsSetup, NotingStream, EngineRegistry, WorkerHost, ModuleManifestLoader, ModuleCatalog, ConversionRunner, the new `BlameTheSandbox` rule), no target code run beyond the existing tests. **No finding of medium severity or higher, so no fix commit.**
+- Checked and found sound: loaders fail closed (unresolved name ends the set-up, tested by behaviour); pixel limit and target-side limits read from the header of the first page before any pixel; hard maximums compiled into the Worker, never from a manifest; Preview `maxSize` bounded by the validator on both sides; manifest cap 256 KB, depth 8, duplicate keys, unknown members and string-pattern regex timeout (100 ms); catalog refuses links and a folder name that is not the Module id; the Job-based E_MEM rule can only choose among failures, so a hostile Worker gains nothing.
+- Low or informational, not fixed: (1) the Source is opened twice (header read, then the Broker), so a file swapped in between can differ in size from the checked one: the Worker re-checks format and pixels and the timeout bounds the rest; (2) a legitimate failure of a Worker whose peak reached 70% of the cap is labelled `E_MEM` (a label, not a boundary); (3) `Regex` built from a manifest pattern is safe only because the manifest is trusted until the integrity checks of S8 (1.1).
+
 ## 2026-12-15 — Ticket 09a, step 8: documents
 - TRD: NetVips and libvips as run in the sandbox, the flat `libvips-42.dll` rule, WIC (interop) and SkiaSharp 3.119.4 as test-only decoders, libjpeg 65,500 px and WebP 16,383 px.
 - module-manifest.md: where the built-in manifests live (disk copy for the Core, embedded copy for the `Hello`), what the loader refuses. ipc-spec.md: `Hello` from the embedded manifests, Preview pixel ceiling, measured Probe and Preview times, the ReadyToRun numbers. ticket-0.md: all the 09a measurements.
