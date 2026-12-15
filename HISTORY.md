@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 #10 — Ticket 08, step 1: safe Output names
+- `OutputName.Stem` keeps only the last path segment, turns `<>:"/\|?*` and control characters into `_`, drops trailing dots and spaces, prefixes device names (CON, PRN, AUX, NUL, COM0-9, LPT0-9 with the superscript digits, with or without extension) with `_`, cuts at 200 characters without splitting a surrogate pair, and falls back to `output`. `OutputName.Candidate` gives `stem.ext`, then `stem (n).ext`; the extension must be a Format id (1 to 8 of a-z, 0-9), never taken from the Source. 32 tests, written first.
+
 ## 2026-12-15 #68 — UX ideas from FLIP: evaluation and placement (documents only)
 - Window edge (2 px solid border: accent while dragging, accent + check + "Converted" in Done, error colour + icon in Error): **1.0**, as criteria in tickets 10b, 12b (W10 measured again with the edge on, frame2 ≤ 100 ms), 14b and 29. No glow, no DWM border attribute (Windows 11 only), no green (it equals the Spreadsheet accent). Screen edge only with the global Donut (1.2, note in ticket 34).
 - Space preview: **1.1**, new ticket 40 (issue #68), reuses the 512 px `PreviewData` already held (no new Worker, S1–S3 unchanged); larger needs IPC v2, not planned.
