@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a, step 8: S10 on the window's flow
+- Test: a path under `SecretClientFolder` with the name `private-holiday-photo.png` goes through the ViewModel and the real `FileInspector` with three Worker behaviours (normal, exits early, bad preview length); the log lines are scanned for the folder, the name and the temporary root and contain none. A companion test shows that a failing Worker does write log lines, so the scan reads real ones. The log types are unchanged: `LogEvent` has no text field, so a path cannot be given to it by construction. The App has no log writer yet (ticket 26): `NoLog`.
+- Font (step 6) is prepared, not built: source file and licence from the official repository with their SHA-256 in `assets/fonts/SOURCE.md`, `build-font.py` committed. `fonttools` is not installed on the PC; the owner installs it.
+
 ## 2026-12-15 — Ticket 10a, step 5: the window (View, layout, accent, accessibility)
 - Layout A "Quiet": header (Bloom, logotype, Settings disabled until ticket 24), dashed Drop zone with Choose files, file card (preview or neutral glyph, name with ellipsis and tooltip, Category glyph and name, Format, size, notices), target chips (the chosen one filled with the accent), Convert (enabled; its action is ticket 10b). Colour tokens in `App.axaml`, accents in `Palette` (contrasts computed in tests: every pair at least 4.5:1, both themes). Light or dark follows Windows. Focus ring 2 px accent, 2 px offset.
 - Accent transition: 240 ms ease-out cross-fade plus one 120 degree step of the Bloom; with Windows "Reduce animations" on (read at each change through `WindowsAnimations`, `SPI_GETCLIENTAREAANIMATION`) the colour changes at once and no animation is made (test).
