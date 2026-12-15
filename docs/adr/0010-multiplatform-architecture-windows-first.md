@@ -38,4 +38,5 @@ Kalei must not depend on an Apple account. Worker security (no network, access o
 
 ## Consequences
 - Every OS-specific item needs an adapter and an entry in the capability table; a Windows API in the Core is a defect.
+- What is allowed in the Core: the cross-platform part of the .NET base library (`System.IO`, including `File.OpenHandle` and `SafeFileHandle` from `Microsoft.Win32.SafeHandles`, which the Broker needs for the file handles of a Worker, ticket 05 and 08). Not allowed: `System.Net.*`, `System.Diagnostics.Process`, `System.IO.Pipes`, any other `Microsoft.Win32.*`, `DllImport`, `LibraryImport` and any call into the operating system. The dependency test (`DependencyRules`) enforces exactly this list.
 - Linux and macOS ship only with their spike passed; an OS that fails S5 can still ship without the "no network" promise (the README says so), but not with a weaker mechanism sold as equivalent.

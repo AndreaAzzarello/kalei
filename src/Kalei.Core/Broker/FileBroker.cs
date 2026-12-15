@@ -76,6 +76,7 @@ public sealed class FileBroker(ConversionJournal journal)
         try
         {
             // FileShare.Read: while it is open nobody can write to it, replace it or delete it.
+            // shortcut: POSIX has no mandatory sharing, so there a Source can change while it is converted; compare its length at Commit when Linux and macOS ship.
             return File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
