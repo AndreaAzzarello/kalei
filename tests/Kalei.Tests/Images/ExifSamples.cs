@@ -4,7 +4,9 @@ using System.Text;
 namespace Kalei.Tests.Images;
 
 /// <summary>What goes into a hand-built EXIF block. Nothing here is made by libvips: the samples must not share a bug with the code under test.</summary>
-internal sealed record ExifSpec(bool BigEndian = false, int? Orientation = null, bool Date = false, bool Make = false, bool Gps = false);
+/// <param name="DateValue">The text of every date tag; the default is <see cref="ExifSamples.DateText"/>. A hostile test puts something else there.</param>
+/// <param name="Tiff">Width and height of a 8-bit grey picture to build into the structure, which makes it a whole TIFF file (a native GPS IFD, no libvips).</param>
+internal sealed record ExifSpec(bool BigEndian = false, int? Orientation = null, bool Date = false, bool Make = false, bool Gps = false, string? DateValue = null, (int Width, int Height)? Tiff = null);
 
 /// <summary>
 /// Hand-made EXIF (a TIFF structure: IFD0, an EXIF IFD with the dates, a GPS IFD) and the places it is spliced into, plus the canary
@@ -87,7 +89,8 @@ internal static class ExifSamples
             return stream.ToArray();
         }
 
-        List<Entry> exif = spec.Date ? [Ascii(0x9003, DateText), Ascii(0x9004, DateText)] : [];
+        var dateText = spec.DateValue ?? DateText;
+        List<Entry> exif = spec.Date ? [Ascii(0x9003, dateText), Ascii(0x9004, dateText)] : [];
         List<Entry> gps = spec.Gps
             ? [Ascii(1, "N"), Rationals(2, s_latitude), Ascii(3, "E"), Rationals(4, s_longitude)]
             : [];
@@ -104,12 +107,27 @@ internal static class ExifSamples
 
         if (spec.Date)
         {
-            zero.Add(Ascii(0x0132, DateText));
+            zero.Add(Ascii(0x0132, dateText));
         }
 
-        // Layout: header (8) | IFD0 | EXIF IFD | GPS IFD. The pointers are LONG entries, so the size of IFD0 does not depend on their values.
+        var pixelAt = 0;
+        if (spec.Tiff is { } picture)
+        {
+            zero.AddRange([Long(0x0100, (uint)picture.Width), Long(0x0101, (uint)picture.Height), Short(0x0102, 8), Short(0x0103, 1), Short(0x0106, 1),
+                Short(0x0115, 1), Long(0x0116, (uint)picture.Height), Long(0x0117, (uint)(picture.Width * picture.Height))]);
+            zero.Add(Long(0x0111, 0)); // StripOffsets, filled in below
+        }
+
+        // Layout: header (8) | IFD0 | EXIF IFD | GPS IFD | the pixels of a TIFF. The pointers are LONG entries, so the size of IFD0 does not depend on their values.
         var exifAt = 8 + Size([.. zero, .. (spec.Date ? new[] { Long(0x8769, 0) } : []), .. (spec.Gps ? new[] { Long(0x8825, 0) } : [])]);
         var gpsAt = exifAt + (spec.Date ? Size(exif) : 0);
+        if (spec.Tiff is not null)
+        {
+            pixelAt = gpsAt + (spec.Gps ? Size(gps) : 0);
+            zero.RemoveAll(e => e.Tag == 0x0111);
+            zero.Add(Long(0x0111, (uint)pixelAt));
+        }
+
         if (spec.Date)
         {
             zero.Add(Long(0x8769, (uint)exifAt));
@@ -132,6 +150,11 @@ internal static class ExifSamples
         if (spec.Gps)
         {
             result.Write(Ifd(gps, gpsAt));
+        }
+
+        if (spec.Tiff is { } grey)
+        {
+            result.Write(Enumerable.Range(0, grey.Width * grey.Height).Select(i => (byte)(i * 7)).ToArray());
         }
 
         return result.ToArray();
@@ -173,6 +196,141 @@ internal static class ExifSamples
         return outputPath;
     }
 
+    /// <summary>A PNG with GPS in every way a PNG can carry it: <c>eXIf</c>, an XMP <c>iTXt</c> and the ImageMagick "Raw profile type exif" <c>zTXt</c>.</summary>
+    public static string SpliceEveryPngWay(string pngPath, string outputPath, ExifSpec spec)
+    {
+        var png = File.ReadAllBytes(pngPath);
+        var at = 8 + 12 + 13;
+        var exif = Build(spec);
+        using var stream = new MemoryStream();
+        stream.Write(png.AsSpan(0, at));
+        PngEncoder.WriteChunk(stream, "eXIf", exif);
+        PngEncoder.WriteChunk(stream, "iTXt", [.. "XML:com.adobe.xmp\0\0\0\0\0"u8, .. XmpPacket()]);
+        var raw = Encoding.ASCII.GetBytes($"\nexif\n{exif.Length,8}\n{Convert.ToHexStringLower(exif)}\n");
+        using var deflated = new MemoryStream();
+        using (var z = new System.IO.Compression.ZLibStream(deflated, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
+        {
+            z.Write(raw);
+        }
+
+        PngEncoder.WriteChunk(stream, "zTXt", [.. "Raw profile type exif\0\0"u8, .. deflated.ToArray()]);
+        stream.Write(png.AsSpan(at));
+        File.WriteAllBytes(outputPath, stream.ToArray());
+        return outputPath;
+    }
+
+    /// <summary>A lossy WebP (made by libvips, which only supplies the pixels) rewrapped in the extended format with an EXIF and an XMP chunk.</summary>
+    public static string WrapWebp(string webpPath, string outputPath, ExifSpec spec, int width, int height)
+    {
+        var webp = File.ReadAllBytes(webpPath);
+        var picture = webp.AsSpan(12).ToArray(); // the chunks after "RIFF" size "WEBP"
+        byte flags = 0x0C; // EXIF (0x08) and XMP (0x04)
+        if (picture.AsSpan(0, 4).SequenceEqual("VP8X"u8)) // libvips wrote the extended format already (alpha): keep its flags, drop its header
+        {
+            flags |= picture[8];
+            picture = picture[18..];
+        }
+
+        using var pixels = new MemoryStream(); // only the picture chunks: libvips adds an EXIF chunk of its own (resolution), which would come first
+        for (var i = 0; i + 8 <= picture.Length;)
+        {
+            var size = (int)BinaryPrimitives.ReadUInt32LittleEndian(picture.AsSpan(i + 4));
+            var length = 8 + size + (size & 1);
+            if (Encoding.ASCII.GetString(picture, i, 4) is "VP8 " or "VP8L" or "ALPH")
+            {
+                pixels.Write(picture.AsSpan(i, length));
+            }
+
+            i += length;
+        }
+
+        picture = pixels.ToArray();
+        using var body = new MemoryStream();
+        body.Write("WEBP"u8);
+        body.Write("VP8X"u8);
+        body.Write([10, 0, 0, 0, flags, 0, 0, 0, .. U24(width - 1), .. U24(height - 1)]);
+        body.Write(picture);
+        WriteWebpChunk(body, "EXIF", Build(spec));
+        WriteWebpChunk(body, "XMP ", XmpPacket());
+        using var file = new MemoryStream();
+        file.Write("RIFF"u8);
+        file.Write(BitConverter.GetBytes((uint)body.Length));
+        body.WriteTo(file);
+        File.WriteAllBytes(outputPath, file.ToArray());
+        return outputPath;
+    }
+
+    private static byte[] U24(int v) => [(byte)v, (byte)(v >> 8), (byte)(v >> 16)];
+
+    private static void WriteWebpChunk(Stream stream, string type, byte[] body)
+    {
+        stream.Write(Encoding.ASCII.GetBytes(type));
+        stream.Write(BitConverter.GetBytes((uint)body.Length));
+        stream.Write(body);
+        if (body.Length % 2 == 1)
+        {
+            stream.WriteByte(0);
+        }
+    }
+
+    /// <summary>The chunk types of a PNG, in order.</summary>
+    public static List<string> PngChunks(byte[] png)
+    {
+        List<string> types = [];
+        for (var i = 8; i + 8 <= png.Length;)
+        {
+            types.Add(Encoding.ASCII.GetString(png, i + 4, 4));
+            i += 12 + (int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(i));
+        }
+
+        return types;
+    }
+
+    /// <summary>The chunk types of a WebP, in order.</summary>
+    public static List<string> WebpChunks(byte[] webp)
+    {
+        List<string> types = [];
+        for (var i = 12; i + 8 <= webp.Length;)
+        {
+            types.Add(Encoding.ASCII.GetString(webp, i, 4));
+            var size = (int)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(i + 4));
+            i += 8 + size + (size & 1);
+        }
+
+        return types;
+    }
+
+    /// <summary>The Orientation tag of the EXIF block of an Output (JPEG, PNG or WebP), or null when there is no block or no tag.</summary>
+    public static int? OrientationOf(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        if (Path.GetExtension(path) == ".jpg")
+        {
+            return OrientationOfJpeg(bytes);
+        }
+
+        var at = Path.GetExtension(path) == ".png" ? FindChunk(bytes, "eXIf", 8, bigEndianSizes: true) : FindChunk(bytes, "EXIF", 12, bigEndianSizes: false);
+        return at is { } found ? OrientationOfTiff(bytes[found.Start..(found.Start + found.Length)]) : null;
+    }
+
+    private static (int Start, int Length)? FindChunk(byte[] file, string type, int first, bool bigEndianSizes)
+    {
+        for (var i = first; i + 8 <= file.Length;)
+        {
+            var size = (int)(bigEndianSizes ? BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(i, 4)) : BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(i + 4)));
+            var name = Encoding.ASCII.GetString(file, bigEndianSizes ? i + 4 : i, 4);
+            var body = bigEndianSizes ? i + 8 : i + 8;
+            if (name == type)
+            {
+                return (body, size);
+            }
+
+            i = bigEndianSizes ? i + 12 + size : i + 8 + size + (size & 1);
+        }
+
+        return null;
+    }
+
     private static void WriteSegment(Stream stream, byte[] body)
     {
         stream.Write([0xFF, 0xE1, (byte)((body.Length + 2) >> 8), (byte)((body.Length + 2) & 0xFF)]);
@@ -204,6 +362,11 @@ internal static class ExifSamples
 
     private static int? OrientationOfTiff(byte[] tiff)
     {
+        if (tiff.AsSpan().StartsWith("Exif\0\0"u8))
+        {
+            tiff = tiff[6..];
+        }
+
         var big = tiff[0] == 'M';
         ushort U16(int at) => big ? BinaryPrimitives.ReadUInt16BigEndian(tiff.AsSpan(at)) : BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(at));
         var ifd = (int)(big ? BinaryPrimitives.ReadUInt32BigEndian(tiff.AsSpan(4)) : BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(4)));

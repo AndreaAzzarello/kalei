@@ -151,42 +151,4 @@ public sealed class ConvertFailureTests : IDisposable
         var (b, g, r, _) = IndependentDecoder.Decode(result.OutputPath!, "jpg").At(4, 4);
         Assert.True(b > 240 && g > 240 && r > 240, $"expected white, was R{r} G{g} B{b}");
     }
-
-    [Theory]
-    [InlineData("png")]
-    [InlineData("webp")]
-    [InlineData("tiff")]
-    public async Task No_metadata_leaves_the_Worker_not_even_GPS_until_ticket_09b_decides_what_to_keep(string to)
-    {
-        var source = _kit.Copy(WithGpsExif(ImageTestKit.Sample("jpg")), "gps.jpg");
-        using (var original = Image.NewFromFile(source))
-        {
-            Assert.Contains(original.GetFields(), f => f.Contains("GPS", StringComparison.Ordinal)); // the test file really has GPS
-        }
-
-        var result = await _kit.ConvertAsync(source, to);
-
-        Assert.True(result.Succeeded, result.Error?.ToString());
-        using var output = Image.NewFromFile(result.OutputPath!);
-        Assert.DoesNotContain(output.GetFields(), f => f.StartsWith("exif", StringComparison.Ordinal) || f.StartsWith("xmp", StringComparison.Ordinal)
-            || f.StartsWith("iptc", StringComparison.Ordinal) || f.Contains("GPS", StringComparison.Ordinal));
-    }
-
-    /// <summary>The JPEG with an Exif segment holding a GPS IFD (latitude reference "N"), put right after the start-of-image marker.</summary>
-    private string WithGpsExif(string jpeg)
-    {
-        byte[] exif =
-        [
-            (byte)'E', (byte)'x', (byte)'i', (byte)'f', 0, 0,
-            (byte)'I', (byte)'I', 0x2A, 0, 8, 0, 0, 0, // TIFF header, IFD0 at 8
-            1, 0, 0x25, 0x88, 4, 0, 1, 0, 0, 0, 26, 0, 0, 0, 0, 0, 0, 0, // IFD0: GPSInfo pointer to 26, no next IFD
-            1, 0, 1, 0, 2, 0, 2, 0, 0, 0, (byte)'N', 0, 0, 0, 0, 0, 0, 0, // GPS IFD: GPSLatitudeRef = "N"
-        ];
-        var bytes = File.ReadAllBytes(jpeg);
-        var length = exif.Length + 2;
-        byte[] segment = [0xFF, 0xE1, (byte)(length >> 8), (byte)length, .. exif];
-        var path = _root.Combine("gps-source.jpg");
-        File.WriteAllBytes(path, [.. bytes.AsSpan(0, 2), .. segment, .. bytes.AsSpan(2)]);
-        return path;
-    }
 }

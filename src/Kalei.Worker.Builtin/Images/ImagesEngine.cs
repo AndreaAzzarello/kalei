@@ -148,40 +148,45 @@ internal sealed class ImagesEngine : IRequestHandler
         }
 
         var pages = Pages(image);
-        Save(picture, output, request);
+        using var whitelisted = Strip(request) ? null : ImageMetadata.Whitelisted(picture); // "strip all" saves with keep none, below
+        Save(whitelisted ?? picture, output, request);
         output.Flush();
         return new ResultMessage { OutputBytes = file.Length, Warnings = pages > 1 ? [Notice.FirstFrameOnly] : null };
     }
 
     /// <summary>
-    /// The saver is chosen by the target Format, never by a suffix. Metadata is not kept at all (<c>keep none</c>): the rule "remove GPS,
-    /// keep the rest" is ticket 09b's, and until then nothing can leak. A JPEG has no alpha: transparency goes onto white.
+    /// The saver is chosen by the target Format, never by a suffix. Metadata: the EXIF dates and the colour profile (<see cref="ImageMetadata"/>
+    /// has already removed the rest), or nothing at all with "strip all". A JPEG has no alpha: transparency goes onto white.
     /// </summary>
     private static void Save(Image image, Stream output, ConvertMessage request)
     {
+        // Exif only when there are dates to write: otherwise libvips would still write a block with the resolution of the picture.
+        var keep = Strip(request) ? Enums.ForeignKeep.None : image.Contains("exif-data") ? Enums.ForeignKeep.Exif | Enums.ForeignKeep.Icc : Enums.ForeignKeep.Icc;
         switch (request.To)
         {
             case "png":
-                image.PngsaveStream(output, compression: Int(request, "pngCompression"), keep: Enums.ForeignKeep.None);
+                image.PngsaveStream(output, compression: Int(request, "pngCompression"), keep: keep);
                 break;
             case "jpg":
                 using (var flat = image.HasAlpha() ? image.Flatten([255.0, 255.0, 255.0]) : image)
                 {
-                    flat.JpegsaveStream(output, q: Int(request, "quality"), keep: Enums.ForeignKeep.None);
+                    flat.JpegsaveStream(output, q: Int(request, "quality"), keep: keep);
                 }
 
                 break;
             case "webp":
-                image.WebpsaveStream(output, q: Int(request, "quality"), lossless: Flag(request, "lossless"), keep: Enums.ForeignKeep.None);
+                image.WebpsaveStream(output, q: Int(request, "quality"), lossless: Flag(request, "lossless"), keep: keep);
                 break;
             default:
-                image.TiffsaveStream(output, compression: TiffCompression(request), keep: Enums.ForeignKeep.None);
+                image.TiffsaveStream(output, compression: TiffCompression(request), keep: keep);
                 break;
         }
     }
 
     /// <summary>The value of an Option, or null when it is not set. The registry has already checked it against the manifest and filled the defaults.</summary>
     private static int? Int(ConvertMessage request, string key) => request.Options.TryGetValue(key, out var value) ? value.GetInt32() : null;
+
+    private static bool Strip(ConvertMessage request) => Flag(request, "stripMetadata") == true;
 
     private static bool? Flag(ConvertMessage request, string key) => request.Options.TryGetValue(key, out var value) ? value.GetBoolean() : null;
 

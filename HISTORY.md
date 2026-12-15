@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, step 5: metadata whitelist, the GPS canary
+- `ImageMetadata.Whitelisted`: every `exif-*`, `xmp-data`, `iptc-data`, `photoshop-data` and `png-comment-*` field is removed, orientation is set to 1, and a **new** EXIF block is built holding only the three dates (DateTime, DateTimeOriginal, DateTimeDigitized), each cut to its first 19 characters and accepted only if it matches `YYYY:MM:DD HH:MM:SS` (a date tag cannot carry anything else out). The EXIF block of the Source is never copied, so GPS in a maker note, the IFD1 thumbnail or a stale field cannot ride along. Saved with `keep` Exif and Icc (Icc only when there are no dates, because libvips writes a block with the resolution whenever Exif is kept); `stripMetadata` saves with `keep` none.
+- Measured: a TIFF Output cannot hold the EXIF dates (libvips writes no EXIF IFD for TIFF), and a TIFF Source gives none (libvips shows no EXIF fields for it). The ICC profile is kept in every Format. Both written in the matrix at the documents step.
+- Samples are built by hand (EXIF in both byte orders, XMP in JPEG; PNG with `eXIf`, XMP `iTXt` and the raw-profile `zTXt`; WebP with EXIF and XMP chunks; a TIFF with a native GPS IFD) and the canary looks for the coordinates as bytes in both orders and as XMP text, in every Source x target x strip case, plus the PNG chunk list. The 09a test of "no metadata at all" is replaced.
+
 ## 2026-12-15 — Ticket 09b, step 4: orientation applied to the pixels
 - A Source with EXIF orientation 2 to 8 is held in memory (`CopyMemory`, never a temporary file) and turned with `Autorot`; the tag is gone from the result. Probe now reports the upright size (a picture stored on its side said 32 x 48 as 48 x 32), so Probe, Preview and Output agree.
 - Tests with hand-built EXIF (no libvips involved in the metadata): all eight orientations in both byte orders, every target Format, PNG `eXIf`, JPEG Output without an orientation tag, Probe/Preview/Output coherence.
