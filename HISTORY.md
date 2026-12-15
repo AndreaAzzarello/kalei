@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, step 6: the colour profile
+- Default: the profile is kept byte for byte in PNG, JPEG, WebP and TIFF (`keep` Icc), and the numbers of the pixels do not move. "Strip all": a picture with a profile goes through `IccTransform("srgb")` (the embedded profile in, sRGB out), then the profile is dropped, so the colours stay right without it; a profile libvips cannot read leaves the colours as they are and the Conversion succeeds (a damaged profile is not the picture's fault, no `E_CORRUPT`).
+- The Preview is colour-managed too (`outputProfile: "srgb"`), so Preview and Output show the same colours. Before, a picture tagged Adobe RGB was previewed with its raw numbers.
+- Tests use a profile written byte by byte (Adobe RGB primaries, gamma 2.2: nothing licensed is committed) and an expected sRGB value computed by hand with matrices and gamma, not by libvips or lcms. A CMYK JPEG to PNG is converted by libvips itself (mutation check: my own CMYK branch changed nothing, so it is not in the code; the test stays as a regression test).
+
 ## 2026-12-15 — Ticket 09b, step 5: metadata whitelist, the GPS canary
 - `ImageMetadata.Whitelisted`: every `exif-*`, `xmp-data`, `iptc-data`, `photoshop-data` and `png-comment-*` field is removed, orientation is set to 1, and a **new** EXIF block is built holding only the three dates (DateTime, DateTimeOriginal, DateTimeDigitized), each cut to its first 19 characters and accepted only if it matches `YYYY:MM:DD HH:MM:SS` (a date tag cannot carry anything else out). The EXIF block of the Source is never copied, so GPS in a maker note, the IFD1 thumbnail or a stale field cannot ride along. Saved with `keep` Exif and Icc (Icc only when there are no dates, because libvips writes a block with the resolution whenever Exif is kept); `stripMetadata` saves with `keep` none.
 - Measured: a TIFF Output cannot hold the EXIF dates (libvips writes no EXIF IFD for TIFF), and a TIFF Source gives none (libvips shows no EXIF fields for it). The ICC profile is kept in every Format. Both written in the matrix at the documents step.

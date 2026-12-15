@@ -160,4 +160,17 @@ public sealed class ProbePreviewTests : IDisposable
         Assert.Equal((32, 48), (output.Width, output.Height));
         Assert.True(output.At(31, 0).R > 200);
     }
+
+    [Fact]
+    public async Task Preview_shows_the_colours_a_viewer_would_show_for_a_picture_with_a_profile()
+    {
+        var solid = PngEncoder.Write(_root.Combine("solid.png"), 32, 32, (_, _) => (200, 120, 80, 255));
+        var tagged = IccSamples.SpliceIntoJpeg(_kit.As(solid, "jpg"), _root.Combine("tagged.jpg"), IccSamples.AdobeLike());
+
+        var preview = await PreviewAsync(tagged, 512);
+
+        var (b, g, r, _) = new DecodedImage(32, 32, preview.Pixels!).At(16, 16);
+        var (expectedR, expectedG, expectedB) = IccSamples.ToSrgb(200, 120, 80);
+        Assert.True(Math.Abs(r - expectedR) <= 8 && Math.Abs(g - expectedG) <= 8 && Math.Abs(b - expectedB) <= 8, $"expected about ({expectedR}, {expectedG}, {expectedB}), was ({r}, {g}, {b})");
+    }
 }

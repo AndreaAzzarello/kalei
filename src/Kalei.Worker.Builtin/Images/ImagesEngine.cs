@@ -100,7 +100,7 @@ internal sealed class ImagesEngine : IRequestHandler
         }
 
         stream.Seek(0, SeekOrigin.Begin);
-        using var thumbnail = Image.ThumbnailStream(stream, request.MaxSize, height: request.MaxSize, size: Enums.Size.Down, failOn: Enums.FailOn.Truncated);
+        using var thumbnail = Image.ThumbnailStream(stream, request.MaxSize, height: request.MaxSize, size: Enums.Size.Down, failOn: Enums.FailOn.Truncated, outputProfile: "srgb"); // the colours a viewer shows, so Preview and Output agree
         using var srgb = thumbnail.Interpretation == Enums.Interpretation.Srgb ? thumbnail.Copy() : thumbnail.Colourspace(Enums.Interpretation.Srgb);
         using var eightBits = srgb.Format == Enums.BandFormat.Uchar ? srgb.Copy() : srgb.Cast(Enums.BandFormat.Uchar);
         using var rgba = eightBits.HasAlpha() ? eightBits.Copy() : eightBits.Bandjoin(255);
@@ -148,8 +148,9 @@ internal sealed class ImagesEngine : IRequestHandler
         }
 
         var pages = Pages(image);
-        using var whitelisted = Strip(request) ? null : ImageMetadata.Whitelisted(picture); // "strip all" saves with keep none, below
-        Save(whitelisted ?? picture, output, request);
+        using var colour = InSrgb(picture, Strip(request));
+        using var whitelisted = Strip(request) ? null : ImageMetadata.Whitelisted(colour ?? picture); // "strip all" saves with keep none, below
+        Save(whitelisted ?? colour ?? picture, output, request);
         output.Flush();
         return new ResultMessage { OutputBytes = file.Length, Warnings = pages > 1 ? [Notice.FirstFrameOnly] : null };
     }
@@ -168,7 +169,7 @@ internal sealed class ImagesEngine : IRequestHandler
                 image.PngsaveStream(output, compression: Int(request, "pngCompression"), keep: keep);
                 break;
             case "jpg":
-                using (var flat = image.HasAlpha() ? image.Flatten([255.0, 255.0, 255.0]) : image)
+                using (var flat = image.HasAlpha() ? image.Flatten([255.0, 255.0, 255.0]) : image) // libvips scales white and the alpha range to the format (16-bit too: tested)
                 {
                     flat.JpegsaveStream(output, q: Int(request, "quality"), keep: keep);
                 }
@@ -185,6 +186,28 @@ internal sealed class ImagesEngine : IRequestHandler
 
     /// <summary>The value of an Option, or null when it is not set. The registry has already checked it against the manifest and filled the defaults.</summary>
     private static int? Int(ConvertMessage request, string key) => request.Options.TryGetValue(key, out var value) ? value.GetInt32() : null;
+
+    /// <summary>
+    /// With "strip all", a picture that has a profile in sRGB (the profile goes, so the colours must be right without it); null when there is nothing to do.
+    /// A profile libvips cannot read is not the picture's fault: the colours are left as they are. (A CMYK picture going to a Format with no CMYK is converted
+    /// by libvips itself; a test keeps it so.)
+    /// </summary>
+    private static Image? InSrgb(Image image, bool strip)
+    {
+        if (!strip || !image.Contains("icc-profile-data"))
+        {
+            return null;
+        }
+
+        try
+        {
+            return image.IccTransform("srgb", embedded: true);
+        }
+        catch (VipsException)
+        {
+            return null;
+        }
+    }
 
     private static bool Strip(ConvertMessage request) => Flag(request, "stripMetadata") == true;
 
