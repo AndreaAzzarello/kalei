@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a: criterion 9, journal recovery at start-up (documents only)
+- New acceptance criterion in `docs/tickets/10a-main-window-file-card.md`: the App runs `ConversionJournal.Recover` in the background (never on the UI thread) before the first Conversion, with a test that an orphaned temporary file and its entry disappear at start-up. Reason: ticket 08 proved the recovery at Core level only, because `Kalei.App` has no start-up path yet. Issue #13 text to be aligned by the owner.
+
 ## 2026-12-15 #10 — Ticket 08, audit fix 2 (low) and documents
 - Removing a journal entry is now best effort: `Recover` no longer stops, nor throws an exception with a path in it, when one entry or the journal folder cannot be read or deleted; `JournalEntry.Complete` no longer turns a finished Conversion into `E_IO` after the rename. A leftover entry is harmless (the next start finds no temporary file). Two tests, red without the change.
 - `ipc-spec`: the Worker seeks to the start of the Source itself and never trusts the offset; `E_IO` now covers a Source that is missing or in use (the Broker's reason picks the wording). `ticket-0` W16: the start-up call of `Recover` is handed to ticket 10a (`Kalei.App` has no start-up path yet).
