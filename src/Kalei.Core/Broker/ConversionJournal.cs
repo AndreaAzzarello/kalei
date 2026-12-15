@@ -1,4 +1,5 @@
 using System.Text;
+using Kalei.Core.Platform;
 
 namespace Kalei.Core.Broker;
 
@@ -11,6 +12,9 @@ namespace Kalei.Core.Broker;
 public sealed class ConversionJournal(string folder)
 {
     private const string EntryExtension = ".entry";
+
+    /// <summary>The journal of this installation: the one place that says where it lives (<c>DataFolder</c>/journal).</summary>
+    public static ConversionJournal In(IPlatformPaths paths) => new(Path.Combine(paths.DataFolder, "journal"));
 
     /// <summary>The reserved temporary name of one Conversion's Output file, in its Output folder.</summary>
     public static string TempName(Guid id) => $".kalei-{id:N}.tmp";

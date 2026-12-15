@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a, step 2: start-up work off the UI thread (criterion 9)
+- `AppStartup`: recovery of the journal, loading of the manifests and preparation of the sandbox run on a thread-pool thread; `Ready` ends when all three are done and every Probe, Preview and Conversion awaits it. `ConversionJournal.In(paths)` is the one place that says the journal lives in `DataFolder/journal`. `Program.Main` builds nothing when there are no arguments.
+- Tests: an orphan and its entry are gone when `Ready` ends; an entry held by a running Conversion is left alone; the work runs on another thread and the constructor does not wait for it (a gate, no timer); the catalog is loaded after the recovery. Not tested here: the UI thread itself (needs the headless session, step 5 on).
+
 ## 2026-12-15 — Ticket 10a, step 1: Core inspects a dropped file
 - `FileInspector` (Core): Format and size from the header, then a Probe (frame count, for "first frame only") and a Preview (BGRA, 256 px) in a sandboxed Worker, each with a fresh Source handle; a failed Preview is no preview and no error. `FileBroker.OpenForInspection` opens the Source with the Broker's rules. `ReadHeader` is now shared with `ConversionRunner`.
 - `TargetFormats`: targets from the manifests (Source out), in the Donut face order, preselection from the spec table (images now). `FormatDetection.FormatOfExtension` names the Format an extension claims, for "This looks like PNG, not JPG".
