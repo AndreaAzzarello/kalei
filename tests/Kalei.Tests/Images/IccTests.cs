@@ -132,4 +132,45 @@ public sealed class IccTests : IDisposable
         var pixel = IndependentDecoder.Decode(result.OutputPath!, "png").At(16, 16);
         Assert.True(pixel.R < 90 && pixel.G > 120 && pixel.B > 180, $"cyan expected, was R{pixel.R} G{pixel.G} B{pixel.B}");
     }
+
+    [Theory]
+    [InlineData("png")]
+    [InlineData("webp")]
+    public async Task A_CMYK_JPEG_with_its_profile_does_not_carry_that_profile_into_an_RGB_Output(string to)
+    {
+        var cmyk = _root.Combine("profiled.jpg");
+        using (var rgb = Image.NewFromFile(PngEncoder.Write(_root.Combine("c.png"), 32, 32, (_, _) => (0, 174, 239, 255))))
+        using (var inks = rgb.ExtractBand(0, 3).IccTransform("cmyk"))
+        {
+            Assert.True(inks.Contains("icc-profile-data"));
+            inks.Jpegsave(cmyk, keep: Enums.ForeignKeep.Icc);
+        }
+
+        var result = await _kit.ConvertAsync(cmyk, to);
+
+        Assert.True(result.Succeeded, result.Error?.ToString());
+        var bytes = File.ReadAllBytes(result.OutputPath!);
+        if (to == "png" ? IccSamples.ProfileOfPng(bytes) is { } profile : false)
+        {
+            Assert.Equal("RGB ", System.Text.Encoding.ASCII.GetString(profile, 16, 4)); // a CMYK profile on RGB pixels would make every viewer show wrong colours
+        }
+
+        using var back = Image.NewFromFile(result.OutputPath!);
+        Assert.True(!back.Contains("icc-profile-data") || System.Text.Encoding.ASCII.GetString((byte[])back.Get("icc-profile-data"), 16, 4) == "RGB ");
+        var pixel = IndependentDecoder.Decode(result.OutputPath!, to).At(16, 16);
+        Assert.True(pixel.R < 90 && pixel.B > 180, $"cyan expected, was R{pixel.R} G{pixel.G} B{pixel.B}");
+    }
+
+    [Fact]
+    public async Task MaxSize_does_not_darken_the_edges_of_transparency()
+    {
+        // 64 x 64 stripes: opaque red, then fully transparent black; halved, the blended column must still be red at half alpha, not dark red.
+        var stripes = PngEncoder.Write(_root.Combine("stripes.png"), 64, 64, (x, _) => x % 2 == 0 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)0, (byte)0));
+
+        var result = await _kit.ConvertAsync(_kit.As(stripes, "tiff"), "png", ("maxSize", 32));
+
+        Assert.True(result.Succeeded, result.Error?.ToString());
+        var pixel = IndependentDecoder.Decode(result.OutputPath!, "png").At(16, 16);
+        Assert.True(pixel.R > 200 && pixel.A is > 90 and < 170, $"expected red at about half alpha, was R{pixel.R} A{pixel.A}");
+    }
 }

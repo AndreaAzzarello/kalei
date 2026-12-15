@@ -226,7 +226,20 @@ internal sealed class ImagesEngine : IRequestHandler
     private static Image? ScaledDown(Image image, int? maxSide)
     {
         var longer = Math.Max(image.Width, image.Height);
-        return maxSide is { } max && longer > max ? image.Resize((double)max / longer) : null;
+        if (maxSide is not { } max || longer <= max)
+        {
+            return null;
+        }
+
+        // Averaged without premultiplying, the colour of a transparent neighbour (black) would darken the edges of a picture with alpha.
+        if (!image.HasAlpha())
+        {
+            return image.Resize((double)max / longer);
+        }
+
+        using var premultiplied = image.Premultiply();
+        using var small = premultiplied.Resize((double)max / longer);
+        return small.Unpremultiply();
     }
 
     /// <summary>The Format libvips actually decoded the file as, or null for a loader that is not one of ours.</summary>

@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, closing checks
+- **`maxSize` and transparency (fixed):** the resize averaged colour with the transparent neighbours, so a half-transparent edge came out dark (red at half alpha read R128, not R255). The resize now runs premultiplied when the picture has alpha (`Premultiply`, `Resize`, `Unpremultiply`); new test with stripes of opaque red and transparent black.
+- **CMYK with its own profile:** a CMYK JPEG that carries a CMYK profile converts to PNG and WebP with no CMYK profile left on the RGB pixels (profile absent or RGB) and the right colour; test added. The earlier CMYK test had no profile and proved less than it seemed.
+
 ## 2026-12-15 — Ticket 09b, step 9: security audit of the metadata and Options
 - Focused source review (guidance mode of the skill, not the full multi-agent run) of `ImageMetadata`, `ImagesEngine`, `OptionValidator`, `EngineRegistry`, `ConversionRunner` and the images manifest, plus one local experiment. **No finding of medium severity or higher, so no fix commit.**
 - Checked and found sound: the EXIF block of the Source is never copied (a new one holds three validated dates); XMP, IPTC, text chunks and the other libvips text fields (`image-description`, `gif-comment`, `jpeg-comment`) do not reach any Output (experiment, four targets); both validators refuse a wrong key, type, range or enum value and the Worker never uses a value the manifest did not resolve; the pixel limit is checked before the picture is held for a turn, and the turn is bounded by the Worker memory cap (`E_MEM`); no new log line (S10), nothing decoded in the Core (S3), no temporary file (S7, tested at 250 MP).
