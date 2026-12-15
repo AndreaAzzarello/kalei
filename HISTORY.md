@@ -2,6 +2,56 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, owner decisions after review
+- **Memory of a turned picture: accepted and documented.** Written in the Limits section of architecture.md and in ticket-0; ticket 25 gets criterion 7 (the `E_MEM` message says the picture is too large for the memory available and suggests `maxSize`). The default Worker memory is not raised.
+- **Date pattern** uses `[0-9]`, not `\d`: Arabic-Indic and full-width digits are now refused (test `ImageMetadataTests`, red before the fix).
+
+## 2026-12-15 — Ticket 09b, closing checks
+- **`maxSize` and transparency (fixed):** the resize averaged colour with the transparent neighbours, so a half-transparent edge came out dark (red at half alpha read R128, not R255). The resize now runs premultiplied when the picture has alpha (`Premultiply`, `Resize`, `Unpremultiply`); new test with stripes of opaque red and transparent black.
+- **CMYK with its own profile:** a CMYK JPEG that carries a CMYK profile converts to PNG and WebP with no CMYK profile left on the RGB pixels (profile absent or RGB) and the right colour; test added. The earlier CMYK test had no profile and proved less than it seemed.
+
+## 2026-12-15 — Ticket 09b, step 9: security audit of the metadata and Options
+- Focused source review (guidance mode of the skill, not the full multi-agent run) of `ImageMetadata`, `ImagesEngine`, `OptionValidator`, `EngineRegistry`, `ConversionRunner` and the images manifest, plus one local experiment. **No finding of medium severity or higher, so no fix commit.**
+- Checked and found sound: the EXIF block of the Source is never copied (a new one holds three validated dates); XMP, IPTC, text chunks and the other libvips text fields (`image-description`, `gif-comment`, `jpeg-comment`) do not reach any Output (experiment, four targets); both validators refuse a wrong key, type, range or enum value and the Worker never uses a value the manifest did not resolve; the pixel limit is checked before the picture is held for a turn, and the turn is bounded by the Worker memory cap (`E_MEM`); no new log line (S10), nothing decoded in the Core (S3), no temporary file (S7, tested at 250 MP).
+- Low or informational, not fixed: (1) the date pattern uses `\d`, which in .NET also matches non-ASCII digits; they are written as `?` (ASCII), so nothing but digits-shaped text of 19 characters can leave; `[0-9]` would be tidier. (2) The colour profile is kept as it is by design, so free text inside a hostile profile (description, copyright) leaves with it; "strip all" removes it. (3) lcms parses a hostile profile inside the sandboxed Worker (S1, S5); a parser bug there is contained by the AppContainer, not prevented. (4) The pattern of a `string` Option is trusted until the manifest integrity checks of S8 (1.1), as in 09a.
+
+## 2026-12-15 — Ticket 09b, step 8: documents
+- conversion-matrix: the whitelist, the TIFF limit on dates, orientation and Probe/Preview, the memory of a turned picture, the Options with their ranges. ticket-0: peak memory of a turned 250 MP picture (PNG and TIFF 800 to 896 MB, WebP 1,984 to 2,048 MB) and the libvips metadata measurements. ipc-spec: Probe reports the upright size.
+- **For the owner:** a turned 250 MP picture to WebP passes at the 2 GB default by less than 64 MB and can end with `E_MEM` on another PC. Options: accept it, raise the default Worker memory, or document it. No limit was changed.
+
+## 2026-12-15 — Ticket 09b, step 7: transparency to JPG for 16-bit and grey pictures
+- Checked, not assumed: a 16-bit RGBA PNG (transparent, opaque, half transparent) and a grey+alpha PNG converted to JPG land on white, with the opaque and half-transparent values right. libvips scales the white and the alpha range to the format by itself, so no code changed (a first attempt to pass 65,535 explicitly changed nothing under a mutation check and was removed); the six tests stay as regression tests.
+
+## 2026-12-15 — Ticket 09b, step 6: the colour profile
+- Default: the profile is kept byte for byte in PNG, JPEG, WebP and TIFF (`keep` Icc), and the numbers of the pixels do not move. "Strip all": a picture with a profile goes through `IccTransform("srgb")` (the embedded profile in, sRGB out), then the profile is dropped, so the colours stay right without it; a profile libvips cannot read leaves the colours as they are and the Conversion succeeds (a damaged profile is not the picture's fault, no `E_CORRUPT`).
+- The Preview is colour-managed too (`outputProfile: "srgb"`), so Preview and Output show the same colours. Before, a picture tagged Adobe RGB was previewed with its raw numbers.
+- Tests use a profile written byte by byte (Adobe RGB primaries, gamma 2.2: nothing licensed is committed) and an expected sRGB value computed by hand with matrices and gamma, not by libvips or lcms. A CMYK JPEG to PNG is converted by libvips itself (mutation check: my own CMYK branch changed nothing, so it is not in the code; the test stays as a regression test).
+
+## 2026-12-15 — Ticket 09b, step 5: metadata whitelist, the GPS canary
+- `ImageMetadata.Whitelisted`: every `exif-*`, `xmp-data`, `iptc-data`, `photoshop-data` and `png-comment-*` field is removed, orientation is set to 1, and a **new** EXIF block is built holding only the three dates (DateTime, DateTimeOriginal, DateTimeDigitized), each cut to its first 19 characters and accepted only if it matches `YYYY:MM:DD HH:MM:SS` (a date tag cannot carry anything else out). The EXIF block of the Source is never copied, so GPS in a maker note, the IFD1 thumbnail or a stale field cannot ride along. Saved with `keep` Exif and Icc (Icc only when there are no dates, because libvips writes a block with the resolution whenever Exif is kept); `stripMetadata` saves with `keep` none.
+- Measured: a TIFF Output cannot hold the EXIF dates (libvips writes no EXIF IFD for TIFF), and a TIFF Source gives none (libvips shows no EXIF fields for it). The ICC profile is kept in every Format. Both written in the matrix at the documents step.
+- Samples are built by hand (EXIF in both byte orders, XMP in JPEG; PNG with `eXIf`, XMP `iTXt` and the raw-profile `zTXt`; WebP with EXIF and XMP chunks; a TIFF with a native GPS IFD) and the canary looks for the coordinates as bytes in both orders and as XMP text, in every Source x target x strip case, plus the PNG chunk list. The 09a test of "no metadata at all" is replaced.
+
+## 2026-12-15 — Ticket 09b, step 4: orientation applied to the pixels
+- A Source with EXIF orientation 2 to 8 is held in memory (`CopyMemory`, never a temporary file) and turned with `Autorot`; the tag is gone from the result. Probe now reports the upright size (a picture stored on its side said 32 x 48 as 48 x 32), so Probe, Preview and Output agree.
+- Tests with hand-built EXIF (no libvips involved in the metadata): all eight orientations in both byte orders, every target Format, PNG `eXIf`, JPEG Output without an orientation tag, Probe/Preview/Output coherence.
+- Limit case (owner correction): a rotated 250 MP JPEG ends in success or `E_MEM`, never `E_CORRUPT` or a crash; with a 400 MB cap it is always `E_MEM`; 252.8 MP is `E_PIXELS` before anything is held. No file is written by the Worker. Peak memory measured by bisecting the Worker cap (15,811 x 15,811, RGB): PNG and TIFF Output need 800 to 896 MB; WebP Output between 1,984 and 2,048 MB, that is, at the 2 GB default it passes by less than 64 MB. The figures go to ticket-0 with the documents step.
+
+## 2026-12-15 — Ticket 09b, step 3: the engine honours the Options
+- `quality` (JPG, WebP), `lossless` (WebP), `pngCompression`, `tiffCompression` (none, lzw, deflate) and `maxSize` (longer side, scaled down only) are read from the resolved values; the hard-coded quality 82 is gone (the default now comes from the manifest). No value is read from a manifest by the Worker beyond its own defaults.
+- The side limit of the target Format (WebP 16,383, JPEG 65,500) is checked on the picture after `maxSize`: a 20,000 px wide PNG with `maxSize` 4000 converts to WebP, without it ends with `E_PIXELS`. The pixel limit stays on the Source.
+- Tests read every Output with the independent decoder: size by quality, lossless WebP exact, PNG levels same pixels, TIFF modes, resize keeps proportions and never enlarges.
+
+## 2026-12-15 — Ticket 09b, step 2: Options in the manifest, one validator for Core and Worker
+- `module.json` (images): `quality`, `lossless`, `pngCompression`, `tiffCompression`, `maxSize` (no `default`), `stripMetadata`, assigned per target Format.
+- New `OptionValidator.Resolve` (Core): key belongs to the pair, type, range, enum value, pattern with a timeout; fills the manifest defaults, leaves out an Option with no default. `ConversionRunner` takes the values and refuses with `E_UNSUPPORTED_OPTION` before any file is opened; `EngineRegistry` checks again and hands the engine the defaults.
+- Tests: loader accepts an Option with no `default` for every type; validator (range edges, wrong types, key outside the pair); Worker refuses and never calls the engine; Core refuses with nothing left behind. The engine ignores the values until step 3.
+
+## 2026-12-15 — Ticket 09b, step 1: owner decisions written in the documents
+- Metadata is a **whitelist**: by default only the EXIF dates and the ICC profile stay (the ticket said "GPS out, the rest kept"; a blacklist cannot promise that GPS never leaves, it also lives in XMP, maker notes, the IFD1 thumbnail and PNG raw-profile text). "Strip all metadata" converts to sRGB through the profile, then drops it. Orientation is applied to the pixels and the tag reset (grill Q14).
+- `maxSize` has no `default` (no nulls in the spec): an omitted Option means no resizing. Rotation of an image at the pixel limit ends with `E_MEM` or `E_PIXELS`, never a crash or `E_CORRUPT`; the peak memory goes to ticket-0.
+- Updated: ticket 09b, conversion-matrix, PRD, module-manifest.
+
 ## 2026-12-15 — Two more timing-dependent tests made event-based
 - CI of the documents-only PR failed on two tests that assert time: `SessionTests.Convert_Normal_ReturnsTheResultAndReportsProgress` (a fixed 50 ms wait for `Progress<T>`) and `WorkerHostTests.SlowRequest_SendsPureHeartbeatsAtASteadyPace` (gap between two reads under 50 ms: a stalled reader finds frames queued and reads them together). The first now waits for the event (30 s bound), the second asserts that four heartbeats take at least 250 ms from the request (a frame cannot be read before it is written), not the gap between reads.
 

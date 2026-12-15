@@ -140,4 +140,37 @@ public sealed class ProbePreviewTests : IDisposable
         Assert.Equal(ErrorCode.Corrupt, outcome.Error);
         Assert.Null(outcome.Reason);
     }
+
+    [Fact]
+    public async Task A_picture_stored_on_its_side_is_probed_and_previewed_upright_like_its_Output()
+    {
+        var marker = PngEncoder.Write(_root.Combine("marker.png"), 48, 32, (x, y) => x < 24 && y < 16 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255)); // red top left
+        var jpeg = ExifSamples.SpliceIntoJpeg(_kit.As(marker, "jpg"), _root.Combine("turned.jpg"), new ExifSpec(false, 6)); // 90 degrees clockwise
+
+        var probe = Assert.IsType<ProbeResultMessage>((await ProbeAsync(jpeg, "jpg")).Answer);
+        var preview = await PreviewAsync(jpeg, 512);
+        var converted = await _kit.ConvertAsync(jpeg, "png");
+
+        Assert.Equal((32, 48), (probe.Properties.Width, probe.Properties.Height));
+        var header = Assert.IsType<PreviewDataMessage>(preview.Answer);
+        Assert.Equal((32, 48), (header.Width, header.Height));
+        var (_, _, red, _) = new DecodedImage(header.Width, header.Height, preview.Pixels!).At(31, 0);
+        Assert.True(red > 200, $"the red corner should be top right in the Preview, R{red}");
+        var output = IndependentDecoder.Decode(converted.OutputPath!, "png");
+        Assert.Equal((32, 48), (output.Width, output.Height));
+        Assert.True(output.At(31, 0).R > 200);
+    }
+
+    [Fact]
+    public async Task Preview_shows_the_colours_a_viewer_would_show_for_a_picture_with_a_profile()
+    {
+        var solid = PngEncoder.Write(_root.Combine("solid.png"), 32, 32, (_, _) => (200, 120, 80, 255));
+        var tagged = IccSamples.SpliceIntoJpeg(_kit.As(solid, "jpg"), _root.Combine("tagged.jpg"), IccSamples.AdobeLike());
+
+        var preview = await PreviewAsync(tagged, 512);
+
+        var (b, g, r, _) = new DecodedImage(32, 32, preview.Pixels!).At(16, 16);
+        var (expectedR, expectedG, expectedB) = IccSamples.ToSrgb(200, 120, 80);
+        Assert.True(Math.Abs(r - expectedR) <= 8 && Math.Abs(g - expectedG) <= 8 && Math.Abs(b - expectedB) <= 8, $"expected about ({expectedR}, {expectedG}, {expectedB}), was ({r}, {g}, {b})");
+    }
 }

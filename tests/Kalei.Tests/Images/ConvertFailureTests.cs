@@ -152,41 +152,40 @@ public sealed class ConvertFailureTests : IDisposable
         Assert.True(b > 240 && g > 240 && r > 240, $"expected white, was R{r} G{g} B{b}");
     }
 
-    [Theory]
-    [InlineData("png")]
-    [InlineData("webp")]
-    [InlineData("tiff")]
-    public async Task No_metadata_leaves_the_Worker_not_even_GPS_until_ticket_09b_decides_what_to_keep(string to)
+    /// <summary>A 16-bit RGBA PNG or a grey+alpha PNG, made with libvips (a test input only): the pixel is the same everywhere.</summary>
+    private string Wide(string kind, double[] pixel)
     {
-        var source = _kit.Copy(WithGpsExif(ImageTestKit.Sample("jpg")), "gps.jpg");
-        using (var original = Image.NewFromFile(source))
-        {
-            Assert.Contains(original.GetFields(), f => f.Contains("GPS", StringComparison.Ordinal)); // the test file really has GPS
-        }
-
-        var result = await _kit.ConvertAsync(source, to);
-
-        Assert.True(result.Succeeded, result.Error?.ToString());
-        using var output = Image.NewFromFile(result.OutputPath!);
-        Assert.DoesNotContain(output.GetFields(), f => f.StartsWith("exif", StringComparison.Ordinal) || f.StartsWith("xmp", StringComparison.Ordinal)
-            || f.StartsWith("iptc", StringComparison.Ordinal) || f.Contains("GPS", StringComparison.Ordinal));
+        var path = _root.Combine(kind + ".png");
+        using var black = Image.Black(8, 8, bands: pixel.Length);
+        using var blank = kind == "rgba16" ? black.Cast(Enums.BandFormat.Ushort) : black.Copy(); // the format first: a painted 8-bit picture would clip 65,535 to 255
+        using var painted = blank.NewFromImage(pixel);
+        painted.Pngsave(path);
+        return path;
     }
 
-    /// <summary>The JPEG with an Exif segment holding a GPS IFD (latitude reference "N"), put right after the start-of-image marker.</summary>
-    private string WithGpsExif(string jpeg)
+    [Theory]
+    [InlineData("rgba16", 65535, 0, 0, 0, 255, 255, 255)] // red, fully transparent: white
+    [InlineData("rgba16", 65535, 0, 0, 65535, 255, 0, 0)] // red, opaque: red
+    [InlineData("rgba16", 65535, 0, 0, 32768, 255, 128, 128)] // red, half transparent: pink
+    public async Task Transparency_in_a_16_bit_picture_lands_on_white_in_JPG(string kind, double r, double g, double b, double a, int expectedR, int expectedG, int expectedB)
     {
-        byte[] exif =
-        [
-            (byte)'E', (byte)'x', (byte)'i', (byte)'f', 0, 0,
-            (byte)'I', (byte)'I', 0x2A, 0, 8, 0, 0, 0, // TIFF header, IFD0 at 8
-            1, 0, 0x25, 0x88, 4, 0, 1, 0, 0, 0, 26, 0, 0, 0, 0, 0, 0, 0, // IFD0: GPSInfo pointer to 26, no next IFD
-            1, 0, 1, 0, 2, 0, 2, 0, 0, 0, (byte)'N', 0, 0, 0, 0, 0, 0, 0, // GPS IFD: GPSLatitudeRef = "N"
-        ];
-        var bytes = File.ReadAllBytes(jpeg);
-        var length = exif.Length + 2;
-        byte[] segment = [0xFF, 0xE1, (byte)(length >> 8), (byte)length, .. exif];
-        var path = _root.Combine("gps-source.jpg");
-        File.WriteAllBytes(path, [.. bytes.AsSpan(0, 2), .. segment, .. bytes.AsSpan(2)]);
-        return path;
+        var result = await _kit.ConvertAsync(Wide(kind, [r, g, b, a]), "jpg");
+
+        Assert.True(result.Succeeded, result.Error?.ToString());
+        var (pb, pg, pr, _) = IndependentDecoder.Decode(result.OutputPath!, "jpg").At(4, 4);
+        Assert.True(Math.Abs(pr - expectedR) <= 12 && Math.Abs(pg - expectedG) <= 12 && Math.Abs(pb - expectedB) <= 12, $"expected ({expectedR}, {expectedG}, {expectedB}), was ({pr}, {pg}, {pb})");
+    }
+
+    [Theory]
+    [InlineData(0, 0, 255)] // black, fully transparent: white
+    [InlineData(0, 255, 0)] // black, opaque: black
+    [InlineData(0, 128, 127)] // black, half transparent: mid grey
+    public async Task Transparency_in_a_grey_picture_lands_on_white_in_JPG(double grey, double alpha, int expected)
+    {
+        var result = await _kit.ConvertAsync(Wide("greya", [grey, alpha]), "jpg");
+
+        Assert.True(result.Succeeded, result.Error?.ToString());
+        var (pb, pg, pr, _) = IndependentDecoder.Decode(result.OutputPath!, "jpg").At(4, 4);
+        Assert.True(Math.Abs(pr - expected) <= 12 && Math.Abs(pg - expected) <= 12 && Math.Abs(pb - expected) <= 12, $"expected {expected}, was ({pr}, {pg}, {pb})");
     }
 }

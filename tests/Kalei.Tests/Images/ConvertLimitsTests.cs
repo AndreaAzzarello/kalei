@@ -125,6 +125,61 @@ public sealed class ConvertLimitsTests : IDisposable
         Assert.Equal(afterConvert, Snapshot());
     }
 
+    /// <summary>A JPEG at the pixel limit that says "turn me 90 degrees": turning needs the whole picture in memory.</summary>
+    private async Task<string> MakeRotatedLimitJpegAsync(int side = Side250Mp)
+    {
+        var png = PngEncoder.Write(_root.Combine("limit.png"), side, side);
+        var made = await _kit.ConvertAsync(png, "jpg", new ConversionLimits { MaxPixels = 300_000_000 }); // made with room to spare, tried with the real limit
+        Assert.True(made.Succeeded, made.Error?.ToString());
+        File.Delete(png);
+        var rotated = ExifSamples.SpliceIntoJpeg(made.OutputPath!, _root.Combine("rotated.jpg"), new ExifSpec(false, 6));
+        File.Delete(made.OutputPath!);
+        return rotated;
+    }
+
+    /// <summary>Ticket 09b: a turn holds the picture in memory. At the pixel limit it either fits or ends with E_MEM; it never crashes, never says E_CORRUPT, never writes a temporary file (S7).</summary>
+    [Theory]
+    [InlineData("webp", 2048)] // the Limits table: 2 GB
+    [InlineData("png", 2048)]
+    [InlineData("webp", 400)] // far too little for 250 MP: E_MEM, always
+    public async Task A_rotated_picture_at_the_pixel_limit_converts_or_ends_with_E_MEM_never_a_crash_or_E_CORRUPT(string to, int megabytes)
+    {
+        var source = await MakeRotatedLimitJpegAsync();
+        var container = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", _sandbox.Setup.ProfileName);
+        string[] Snapshot() => [.. new[] { container }.Where(Directory.Exists).SelectMany(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories)).Order(StringComparer.Ordinal)];
+        var before = Snapshot();
+        var clock = Stopwatch.StartNew();
+
+        var result = await _kit.ConvertAsync(source, to, new ConversionLimits { WorkerMemoryBytes = megabytes * 1024L * 1024 });
+
+        Record($"250 MP jpeg turned 90 degrees to {to} with {megabytes} MB: {(result.Succeeded ? "done" : result.Error)} in {clock.Elapsed.TotalSeconds:F1} s");
+        Assert.True(result.Succeeded || result.Error == ErrorCode.Mem, $"{result.Error} {result.Reason}");
+        Assert.Null(result.Reason); // not a protocol event: the Worker answered, or the sandbox said why it ended
+        if (megabytes == 400)
+        {
+            Assert.Equal(ErrorCode.Mem, result.Error);
+        }
+
+        Assert.Equal(before, Snapshot()); // the Worker spilled nothing
+        if (!result.Succeeded)
+        {
+            _kit.AssertNothingLeftBehind();
+        }
+
+        Assert.True((await _kit.ConvertAsync(ImageTestKit.Sample("png"), "webp")).Succeeded); // the sandbox is usable after
+    }
+
+    [Fact]
+    public async Task A_rotated_picture_over_the_pixel_limit_is_E_PIXELS_before_anything_is_held_in_memory()
+    {
+        var source = await MakeRotatedLimitJpegAsync(side: 15_900); // 252.8 MP, over the 250 MP default
+
+        var result = await _kit.ConvertAsync(source, "png");
+
+        Assert.Equal(ErrorCode.Pixels, result.Error);
+        _kit.AssertNothingLeftBehind();
+    }
+
     /// <summary>A solid picture of 249,987,721 pixels (the largest square under the 250 MP default) in the given Format, a few MB on disk.</summary>
     private async Task<string> MakeLimitPictureAsync(string format)
     {

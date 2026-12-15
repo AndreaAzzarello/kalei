@@ -17,3 +17,4 @@ Every word in the app exists in English and Italian, and every error and notice 
 4. Number, date and size formats follow the chosen language.
 5. The owner has reviewed the Italian text (recorded in HISTORY).
 6. The message of `E_PIXELS` covers both "too many pixels" and "too large for the target Format" (a picture over 16,383 px for WebP or 65,500 px for JPEG, [conversion matrix](../conversion-matrix.md)), because the Worker uses that one code for both.
+7. The message of `E_MEM` says "the picture is too large for the memory available" and suggests reducing it with the `maxSize` Option (owner decision, ticket [09b](09b-images-module-behaviours.md): a picture turned by its EXIF orientation near the pixel limit can end this way, [Limits](../architecture.md#limits)).

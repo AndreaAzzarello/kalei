@@ -8,9 +8,6 @@ namespace Kalei.Worker.Builtin.Images;
 /// <summary>The images Module: libvips behind the IPC requests. Everything runs on a worker thread so heartbeats and Cancel keep flowing.</summary>
 internal sealed class ImagesEngine : IRequestHandler
 {
-    /// <summary>The quality of JPG and WebP until the Options arrive (ticket 09b): the default of docs/module-manifest.md.</summary>
-    private const int DefaultQuality = 82;
-
     /// <summary>The largest width or height a ProbeResult may carry (IPC v1).</summary>
     private const int MaxProbeSide = 1_000_000;
 
@@ -71,11 +68,12 @@ internal sealed class ImagesEngine : IRequestHandler
             return new ErrorMessage { Code = ErrorCode.Pixels }; // a ProbeResult cannot say more than 1,000,000 (IPC v1)
         }
 
+        var turned = Orientation(image) >= 5; // what the user sees is upright, so a picture stored on its side reports it that way
         return new ProbeResultMessage
         {
             Format = format,
             Confidence = Confidence.Likely,
-            Properties = new ProbeProperties { Width = image.Width, Height = image.Height, Frames = Pages(image), HasAlpha = image.HasAlpha() },
+            Properties = new ProbeProperties { Width = turned ? image.Height : image.Width, Height = turned ? image.Width : image.Height, Frames = Pages(image), HasAlpha = image.HasAlpha() },
         };
     }
 
@@ -102,7 +100,7 @@ internal sealed class ImagesEngine : IRequestHandler
         }
 
         stream.Seek(0, SeekOrigin.Begin);
-        using var thumbnail = Image.ThumbnailStream(stream, request.MaxSize, height: request.MaxSize, size: Enums.Size.Down, failOn: Enums.FailOn.Truncated);
+        using var thumbnail = Image.ThumbnailStream(stream, request.MaxSize, height: request.MaxSize, size: Enums.Size.Down, failOn: Enums.FailOn.Truncated, outputProfile: "srgb"); // the colours a viewer shows, so Preview and Output agree
         using var srgb = thumbnail.Interpretation == Enums.Interpretation.Srgb ? thumbnail.Copy() : thumbnail.Colourspace(Enums.Interpretation.Srgb);
         using var eightBits = srgb.Format == Enums.BandFormat.Uchar ? srgb.Copy() : srgb.Cast(Enums.BandFormat.Uchar);
         using var rgba = eightBits.HasAlpha() ? eightBits.Copy() : eightBits.Bandjoin(255);
@@ -130,48 +128,126 @@ internal sealed class ImagesEngine : IRequestHandler
         }
 
         // From the header, before a single pixel is decoded (S2). The hard maximum is the Worker's own: a limit never comes from a manifest.
-        if ((long)image.Width * image.Height > Math.Min(request.Limits.Pixels, ConversionLimits.HardMaxPixels)
-            || (s_maxSide.TryGetValue(request.To, out var maxSide) && Math.Max(image.Width, image.Height) > maxSide))
+        if ((long)image.Width * image.Height > Math.Min(request.Limits.Pixels, ConversionLimits.HardMaxPixels))
+        {
+            return new ErrorMessage { Code = ErrorCode.Pixels };
+        }
+
+        // The orientation tag is turned into pixels (decision Q14), so the Output is upright even where the Format ignores EXIF. A turn needs
+        // random access to the rows: the picture is held in memory (never a temporary file, S7), and what does not fit ends with E_MEM.
+        using var held = Orientation(image) > 1 ? image.CopyMemory() : null;
+        using var upright = held?.Autorot();
+        var oriented = upright ?? image;
+
+        // The side limit of the target Format is about what is written, so it is checked on the picture after "maxSize".
+        using var scaled = ScaledDown(oriented, Int(request, "maxSize"));
+        var picture = scaled ?? oriented;
+        if (s_maxSide.TryGetValue(request.To, out var maxSide) && Math.Max(picture.Width, picture.Height) > maxSide)
         {
             return new ErrorMessage { Code = ErrorCode.Pixels };
         }
 
         var pages = Pages(image);
-        Save(image, output, request.To);
+        using var colour = InSrgb(picture, Strip(request));
+        using var whitelisted = Strip(request) ? null : ImageMetadata.Whitelisted(colour ?? picture); // "strip all" saves with keep none, below
+        Save(whitelisted ?? colour ?? picture, output, request);
         output.Flush();
         return new ResultMessage { OutputBytes = file.Length, Warnings = pages > 1 ? [Notice.FirstFrameOnly] : null };
     }
 
     /// <summary>
-    /// The saver is chosen by the target Format, never by a suffix. Metadata is not kept at all (<c>keep none</c>): the rule "remove GPS,
-    /// keep the rest" is ticket 09b's, and until then nothing can leak. A JPEG has no alpha: transparency goes onto white.
+    /// The saver is chosen by the target Format, never by a suffix. Metadata: the EXIF dates and the colour profile (<see cref="ImageMetadata"/>
+    /// has already removed the rest), or nothing at all with "strip all". A JPEG has no alpha: transparency goes onto white.
     /// </summary>
-    private static void Save(Image image, Stream output, string to)
+    private static void Save(Image image, Stream output, ConvertMessage request)
     {
-        switch (to)
+        // Exif only when there are dates to write: otherwise libvips would still write a block with the resolution of the picture.
+        var keep = Strip(request) ? Enums.ForeignKeep.None : image.Contains("exif-data") ? Enums.ForeignKeep.Exif | Enums.ForeignKeep.Icc : Enums.ForeignKeep.Icc;
+        switch (request.To)
         {
             case "png":
-                image.PngsaveStream(output, keep: Enums.ForeignKeep.None);
+                image.PngsaveStream(output, compression: Int(request, "pngCompression"), keep: keep);
                 break;
             case "jpg":
-                using (var flat = image.HasAlpha() ? image.Flatten([255.0, 255.0, 255.0]) : image)
+                using (var flat = image.HasAlpha() ? image.Flatten([255.0, 255.0, 255.0]) : image) // libvips scales white and the alpha range to the format (16-bit too: tested)
                 {
-                    flat.JpegsaveStream(output, q: DefaultQuality, keep: Enums.ForeignKeep.None);
+                    flat.JpegsaveStream(output, q: Int(request, "quality"), keep: keep);
                 }
 
                 break;
             case "webp":
-                image.WebpsaveStream(output, q: DefaultQuality, keep: Enums.ForeignKeep.None);
+                image.WebpsaveStream(output, q: Int(request, "quality"), lossless: Flag(request, "lossless"), keep: keep);
                 break;
             default:
-                image.TiffsaveStream(output, compression: Enums.ForeignTiffCompression.Deflate, keep: Enums.ForeignKeep.None);
+                image.TiffsaveStream(output, compression: TiffCompression(request), keep: keep);
                 break;
         }
+    }
+
+    /// <summary>The value of an Option, or null when it is not set. The registry has already checked it against the manifest and filled the defaults.</summary>
+    private static int? Int(ConvertMessage request, string key) => request.Options.TryGetValue(key, out var value) ? value.GetInt32() : null;
+
+    /// <summary>
+    /// With "strip all", a picture that has a profile in sRGB (the profile goes, so the colours must be right without it); null when there is nothing to do.
+    /// A profile libvips cannot read is not the picture's fault: the colours are left as they are. (A CMYK picture going to a Format with no CMYK is converted
+    /// by libvips itself; a test keeps it so.)
+    /// </summary>
+    private static Image? InSrgb(Image image, bool strip)
+    {
+        if (!strip || !image.Contains("icc-profile-data"))
+        {
+            return null;
+        }
+
+        try
+        {
+            return image.IccTransform("srgb", embedded: true);
+        }
+        catch (VipsException)
+        {
+            return null;
+        }
+    }
+
+    private static bool Strip(ConvertMessage request) => Flag(request, "stripMetadata") == true;
+
+    private static bool? Flag(ConvertMessage request, string key) => request.Options.TryGetValue(key, out var value) ? value.GetBoolean() : null;
+
+    private static Enums.ForeignTiffCompression TiffCompression(ConvertMessage request) =>
+        request.Options.TryGetValue("tiffCompression", out var value) ? value.GetString() switch
+        {
+            "none" => Enums.ForeignTiffCompression.None,
+            "lzw" => Enums.ForeignTiffCompression.Lzw,
+            _ => Enums.ForeignTiffCompression.Deflate,
+        }
+        : Enums.ForeignTiffCompression.Deflate;
+
+    /// <summary>The picture scaled so that its longer side is <paramref name="maxSide"/>, or null: no limit set, or it already fits (never enlarges).</summary>
+    private static Image? ScaledDown(Image image, int? maxSide)
+    {
+        var longer = Math.Max(image.Width, image.Height);
+        if (maxSide is not { } max || longer <= max)
+        {
+            return null;
+        }
+
+        // Averaged without premultiplying, the colour of a transparent neighbour (black) would darken the edges of a picture with alpha.
+        if (!image.HasAlpha())
+        {
+            return image.Resize((double)max / longer);
+        }
+
+        using var premultiplied = image.Premultiply();
+        using var small = premultiplied.Resize((double)max / longer);
+        return small.Unpremultiply();
     }
 
     /// <summary>The Format libvips actually decoded the file as, or null for a loader that is not one of ours.</summary>
     private static string? FormatOf(Image image) =>
         image.Get("vips-loader") is string loader && LibVipsSetup.LoaderFormats.TryGetValue(loader, out var format) ? format : null;
+
+    /// <summary>The EXIF orientation, 1 to 8 (1 when there is none or it is not a valid value).</summary>
+    private static int Orientation(Image image) => image.Contains("orientation") && image.Get("orientation") is int value and >= 1 and <= 8 ? value : 1;
 
     private static int Pages(Image image) => image.Contains("n-pages") ? Math.Max(1, (int)image.Get("n-pages")) : 1;
 
