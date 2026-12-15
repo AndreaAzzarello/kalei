@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, step 9: security audit of the metadata and Options
+- Focused source review (guidance mode of the skill, not the full multi-agent run) of `ImageMetadata`, `ImagesEngine`, `OptionValidator`, `EngineRegistry`, `ConversionRunner` and the images manifest, plus one local experiment. **No finding of medium severity or higher, so no fix commit.**
+- Checked and found sound: the EXIF block of the Source is never copied (a new one holds three validated dates); XMP, IPTC, text chunks and the other libvips text fields (`image-description`, `gif-comment`, `jpeg-comment`) do not reach any Output (experiment, four targets); both validators refuse a wrong key, type, range or enum value and the Worker never uses a value the manifest did not resolve; the pixel limit is checked before the picture is held for a turn, and the turn is bounded by the Worker memory cap (`E_MEM`); no new log line (S10), nothing decoded in the Core (S3), no temporary file (S7, tested at 250 MP).
+- Low or informational, not fixed: (1) the date pattern uses `\d`, which in .NET also matches non-ASCII digits; they are written as `?` (ASCII), so nothing but digits-shaped text of 19 characters can leave; `[0-9]` would be tidier. (2) The colour profile is kept as it is by design, so free text inside a hostile profile (description, copyright) leaves with it; "strip all" removes it. (3) lcms parses a hostile profile inside the sandboxed Worker (S1, S5); a parser bug there is contained by the AppContainer, not prevented. (4) The pattern of a `string` Option is trusted until the manifest integrity checks of S8 (1.1), as in 09a.
+
 ## 2026-12-15 — Ticket 09b, step 8: documents
 - conversion-matrix: the whitelist, the TIFF limit on dates, orientation and Probe/Preview, the memory of a turned picture, the Options with their ranges. ticket-0: peak memory of a turned 250 MP picture (PNG and TIFF 800 to 896 MB, WebP 1,984 to 2,048 MB) and the libvips metadata measurements. ipc-spec: Probe reports the upright size.
 - **For the owner:** a turned 250 MP picture to WebP passes at the 2 GB default by less than 64 MB and can end with `E_MEM` on another PC. Options: accept it, raise the default Worker memory, or document it. No limit was changed.
