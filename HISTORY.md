@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a, step 3: English and Italian strings (criterion 5)
+- Mechanism: `Strings/en.txt` and `it.txt`, key=text lines embedded in `Kalei.App`, read once by `Localizer` into a dictionary. No resource manager, no satellite assembly, no reflection over names: nothing for the trimmer to remove and nothing to load at a cold start. This differs from a table in C# because settings.md says text never appears in code. Language: Italian for any `it*` system culture, English otherwise; sizes and numbers follow it.
+- Tests: same keys and same `{n}` places in both languages, no empty text, fallback to English, a missing key shows itself. The trimmed published build is checked in the closing steps (the published App is started in Italian).
+
 ## 2026-12-15 — Ticket 10a, step 2: start-up work off the UI thread (criterion 9)
 - `AppStartup`: recovery of the journal, loading of the manifests and preparation of the sandbox run on a thread-pool thread; `Ready` ends when all three are done and every Probe, Preview and Conversion awaits it. `ConversionJournal.In(paths)` is the one place that says the journal lives in `DataFolder/journal`. `Program.Main` builds nothing when there are no arguments.
 - Tests: an orphan and its entry are gone when `Ready` ends; an entry held by a running Conversion is left alone; the work runs on another thread and the constructor does not wait for it (a gate, no timer); the catalog is loaded after the recovery. Not tested here: the UI thread itself (needs the headless session, step 5 on).

@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The strings, one file per language, read by key (Localizer): no resource manager, no reflection over names, nothing to trim. -->
+    <EmbeddedResource Include="Strings\*.txt" LogicalName="Kalei.App.Strings.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Kalei.Core\Kalei.Core.csproj" />
     <ProjectReference Include="..\Kalei.Donut\Kalei.Donut.csproj" />
     <ProjectReference Include="..\Kalei.Platform.Windows\Kalei.Platform.Windows.csproj" />
