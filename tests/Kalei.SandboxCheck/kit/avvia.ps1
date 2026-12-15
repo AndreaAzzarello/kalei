@@ -183,7 +183,9 @@ function Write-Report($Cleanup) {
     [void]$t.AppendLine(('PROVE DELLA SANDBOX: {0} passate, {1} fallite, {2} inconcludenti (controllo fuori sandbox non riuscito)' -f $counts.PASS, $counts.FAIL, $counts.INCONCLUSIVE))
     foreach ($p in $prove) { [void]$t.AppendLine(('  {0,-13} {1,-20} {2}' -f $p.Verdict, $p.Id, $(if ($p.Inside) { $p.Inside } else { $p.Note }))) }
     [void]$t.AppendLine('')
-    [void]$t.AppendLine('HELLO DEL WORKER (Worker pubblicato trimmed, non ReadyToRun), in ms')
+    $r2r = Test-ReadyToRun (Join-Path $WorkerDir 'Kalei.Worker.Builtin.dll')
+    $r2rText = if ($r2r -eq $true) { 'ReadyToRun' } elseif ($r2r -eq $false) { 'non ReadyToRun' } else { 'ReadyToRun: non determinabile' }
+    [void]$t.AppendLine(('HELLO DEL WORKER (Worker pubblicato trimmed, {0}), in ms' -f $r2rText))
     [void]$t.AppendLine('  "dopo Start" = dal ritorno del launcher alla lettura dell''Hello: e'' cio'' che misura il timer di 5 s. "totale" = dalla chiamata a Start (creazione del processo inclusa).')
     if ($first.Count -gt 0) { [void]$t.AppendLine(('  primo avvio dopo la copia: set-up {0} ms, Start {1} ms, dopo Start {2} ms, totale {3} ms' -f $first[0].PrepareMs, $first[0].StartMs, $first[0].HelloAfterStartMs, $first[0].HelloTotalMs)) }
     foreach ($r in $cold) { [void]$t.AppendLine(('  freddo {0,2}: uptime {1,4} s, Start {2,6} ms, dopo Start {3,7} ms, totale {4,7} ms' -f $r.n, $r.uptimeS, $r.StartMs, $r.HelloAfterStartMs, $r.HelloTotalMs)) }

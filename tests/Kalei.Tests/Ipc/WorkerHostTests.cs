@@ -144,7 +144,7 @@ public sealed class WorkerHostTests
         await core.SendAsync(FrameTests.ConvertSample());
 
         var arrivals = new List<TimeSpan>();
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var clock = System.Diagnostics.Stopwatch.StartNew(); // started when the request was sent: a frame cannot be read before the Worker wrote it
         while (arrivals.Count < 4)
         {
             var progress = Assert.IsType<ProgressMessage>(await core.ReadAsync());
@@ -160,11 +160,9 @@ public sealed class WorkerHostTests
         }
 
         Assert.IsType<ResultMessage>(last);
-        // Never faster than 10 per second: 100 ms apart, with a little slack for timer rounding.
-        for (var i = 1; i < arrivals.Count; i++)
-        {
-            Assert.True(arrivals[i] - arrivals[i - 1] >= TimeSpan.FromMilliseconds(50), "heartbeats came faster than the interval");
-        }
+        // Never faster than 10 per second: four heartbeats take at least three intervals (100 ms), with slack for timer rounding.
+        // Gaps between two reads are not asserted: a stalled reader finds several frames waiting and reads them together.
+        Assert.True(arrivals[^1] >= TimeSpan.FromMilliseconds(250), "heartbeats came faster than the interval");
 
         Assert.Equal(0, await core.Run);
     }

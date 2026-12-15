@@ -89,3 +89,27 @@ function Test-TextClean([string]$Text) {
     }
     return $true
 }
+
+# True if the managed assembly holds ReadyToRun code (its CLR header has a ManagedNativeHeader), false if it is IL only, $null if unreadable.
+# Reads the PE headers by hand: no dependency on System.Reflection.Metadata, which Windows PowerShell 5.1 may not have.
+function Test-ReadyToRun([string]$Path) {
+    try {
+        $b = [IO.File]::ReadAllBytes($Path)
+        $pe = [BitConverter]::ToInt32($b, 0x3C)
+        $sections = [BitConverter]::ToUInt16($b, $pe + 6)
+        $opt = $pe + 24
+        $dirs = $opt + $(if ([BitConverter]::ToUInt16($b, $opt) -eq 0x20B) { 112 } else { 96 })
+        $cliRva = [BitConverter]::ToUInt32($b, $dirs + (14 * 8))
+        if ($cliRva -eq 0) { return $false }
+        $sec = $opt + [BitConverter]::ToUInt16($b, $pe + 20)
+        for ($i = 0; $i -lt $sections; $i++) {
+            $s = $sec + ($i * 40)
+            $va = [BitConverter]::ToUInt32($b, $s + 12); $size = [BitConverter]::ToUInt32($b, $s + 8); $raw = [BitConverter]::ToUInt32($b, $s + 20)
+            if ($cliRva -ge $va -and $cliRva -lt $va + $size) {
+                $cor = $raw + ($cliRva - $va)
+                return ([BitConverter]::ToUInt32($b, $cor + 64 + 4) -ne 0)   # ManagedNativeHeader size
+            }
+        }
+        return $null
+    } catch { return $null }
+}
