@@ -26,5 +26,5 @@ A user drops one file and sees what it is, which target Format is proposed and w
 - Criteria 1 to 7 and 9 are done and tested (ViewModel, headless layout at 560x640, 560x460 and 480x440 in both languages, accessibility, Palette contrasts, journal recovery off the UI thread, strings in the published build).
 - Criterion 6: the brief's 560x640 and 480x560 did not fit 1920x1080 at 200%; the window now opens at 560x640 reduced to the work area, minimum 480x440 (design brief updated).
 - Criterion 8: the kit `tests/startup-kit/` is ready; the cold start on the VM is run by the owner. Warm figures on the PC are in ticket-0 and are not the criterion.
-- The Convert button is enabled once a target is chosen but has no action: that is ticket 10b.
+- The Convert button stays disabled until ticket 10b connects the action (owner decision); the ViewModel already has `CanConvert` for it.
 - Preview: criteria 1 to 4 of ticket [13](13-probe-and-preview.md) were built here (owner decision); criterion 5 stays there.

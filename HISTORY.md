@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a, step 6: the logotype font, Convert disabled, layout in tickets 30 and 31
+- Font: static SemiBold TTF of the official repository (commit and SHA-256 in `assets/fonts/SOURCE.md`) cut by `build-font.py` (fontTools 4.69.1) to the TRD subset: 8,628 bytes, embedded as an Avalonia resource under the family `Bricolage Grotesque SemiBold` (fallback Segoe UI). Tests: the logotype resolves to the Bricolage family and holds the letters of "kalei"; a wrong family name does not (so the test can fail).
+- Start-up impact, warm and interleaved (10 starts each): second frame 1018 ms with the font, 1021 ms without: no measurable difference (details and phases in ticket-0). The 603 ms of the earlier run against the 418 ms of the spike come from the window itself (about 100 ms to create it, 90 ms to open it), not from the font; not optimised.
+- Owner decisions: Worker in `worker\` approved (tickets 30 and 31 and issues #37 and #38 now have the criterion: ZIP and installer keep the structure and the access goes to `worker\` only). Convert stays disabled until ticket 10b connects it (no active button that does nothing).
+
 ## 2026-12-15 — Ticket 10a, step 10: documents
 - design-brief: window preferred 560x640, reduced to the work area, minimum 480x440. TRD: strings mechanism, language, logotype font recipe (static 600 instance), Reduce animations call, the test-only `Avalonia.Headless`, the file layout. release-pipeline: the Worker in `worker\` (to be confirmed by tickets 30 and 31). Ticket 10a: status needs-owner-hardware and notes; ticket 13: criteria 1 to 4 built in 10a; ticket index updated.
 

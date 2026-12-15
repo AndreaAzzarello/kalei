@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Media.Imaging;
 #pragma warning disable CS0618 // the encoder options overload is not needed for a plain PNG
 using Xunit;
 
@@ -29,7 +31,12 @@ public sealed class ScreenshotTests
                 foreach (var (state, file) in States)
                 {
                     var (window, _) = await WindowFixture.OpenAsync(width, height, "en", file, dark);
-                    window.CaptureRenderedFrame()!.Save(Path.Combine(folder, $"{(dark ? "dark" : "light")}-{name}-{state}.png"));
+                    var file200 = name == "200";
+                    var target = file200
+                        ? new RenderTargetBitmap(new PixelSize((int)(width * 2), (int)(height * 2)), new Vector(192, 192))
+                        : new RenderTargetBitmap(new PixelSize((int)width, (int)height), new Vector(96, 96));
+                    target.Render(window); // at 200% the same layout is drawn at twice the pixels
+                    target.Save(Path.Combine(folder, $"{(dark ? "dark" : "light")}-{name}-{state}.png"));
                     window.Close();
                 }
             }

@@ -27,7 +27,7 @@
       </ResourceDictionary.ThemeDictionaries>
       <SolidColorBrush x:Key="AccentBrush" Color="#4E5D6B" />
       <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
-      <FontFamily x:Key="LogoFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+      <FontFamily x:Key="LogoFont">avares://Kalei.App/Assets/Fonts#Bricolage Grotesque SemiBold, Segoe UI Variable Display, Segoe UI</FontFamily>
     </ResourceDictionary>
   </Application.Resources>
 </Application>

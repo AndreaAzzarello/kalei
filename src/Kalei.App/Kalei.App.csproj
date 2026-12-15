@@ -22,6 +22,8 @@
   <ItemGroup>
     <!-- The strings, one file per language, read by key (Localizer): no resource manager, no reflection over names, nothing to trim. -->
     <EmbeddedResource Include="Strings\*.txt" LogicalName="Kalei.App.Strings.%(Filename)%(Extension)" />
+    <!-- The logotype font: the subset of docs/TRD.md (assets/fonts), compiled into the App, never loaded from the network. -->
+    <AvaloniaResource Include="Assets\Fonts\*.ttf" />
   </ItemGroup>
 
   <ItemGroup>

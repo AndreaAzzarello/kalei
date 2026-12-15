@@ -185,7 +185,8 @@
           </ListBox>
         </StackPanel>
 
-        <Button Classes="primary" HorizontalAlignment="Right" Content="{Binding ConvertLabel}" IsVisible="{Binding HasFile}" IsEnabled="{Binding CanConvert}" />
+        <!-- Disabled until ticket 10b connects the action: no active button that does nothing. 10b binds IsEnabled to CanConvert. -->
+        <Button Classes="primary" HorizontalAlignment="Right" Content="{Binding ConvertLabel}" IsVisible="{Binding HasFile}" IsEnabled="False" />
       </StackPanel>
     </ScrollViewer>
   </Grid>
