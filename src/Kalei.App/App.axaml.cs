@@ -17,9 +17,11 @@ public sealed class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        StartupMarks.Mark("frameworkReady");
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && OperatingSystem.IsWindows())
         {
-            desktop.MainWindow = CreateWindow();
+            desktop.MainWindow = CreateWindow(desktop);
+            StartupMarks.Mark("windowCreated");
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -28,10 +30,10 @@ public sealed class App : Application
     // Windows only until the other systems have their adapters (ADR 0010). The window comes first; the recovery, the manifests and the
     // sandbox set-up start after its second frame (AppStartup), and nothing is inspected or converted before they are done.
     [SupportedOSPlatform("windows")]
-    private static MainWindow CreateWindow()
+    private static MainWindow CreateWindow(IClassicDesktopStyleApplicationLifetime desktop)
     {
         var layout = new WindowsInstallerLayout(AppContext.BaseDirectory);
-        var folder = layout.ApplicationDirectory;
+        var folder = layout.WorkerDirectory;
         var setup = SandboxSetup.ForBuiltinWorker(folder);
         var ready = new TaskCompletionSource<StartupResult>();
         var journal = ConversionJournal.In(WindowsPlatformPaths.ForCurrentUser(layout));
@@ -42,7 +44,17 @@ public sealed class App : Application
         return new MainWindow(model, WindowsAnimations.Enabled, () =>
         {
             var startup = new AppStartup(journal, () => ModuleCatalog.LoadFolder(Path.Combine(folder, "modules")), () => setup.Prepare() == SandboxSetupStatus.Ready);
-            _ = startup.Ready.ContinueWith(t => ready.TrySetResult(t.IsCompletedSuccessfully ? t.Result : new StartupResult(null, false, 0)), TaskScheduler.Default);
+            _ = startup.Ready.ContinueWith(t =>
+            {
+                StartupMarks.Mark("ready");
+                ready.TrySetResult(t.IsCompletedSuccessfully ? t.Result : new StartupResult(null, false, 0));
+                if (StartupMarks.OutputFile is not null)
+                {
+                    // Measuring: the report is written once everything is up, then the App closes by itself.
+                    StartupMarks.WriteReport("shipped");
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => desktop.Shutdown());
+                }
+            }, TaskScheduler.Default);
         });
     }
 

@@ -50,8 +50,17 @@ public sealed partial class MainWindow : Window
         if (!_started)
         {
             _started = true;
+            StartupMarks.Mark("opened");
             // The second frame: start the recovery and the sandbox set-up only now, so they never delay the window.
-            RequestAnimationFrame(_ => RequestAnimationFrame(_ => _firstFramesDone?.Invoke()));
+            RequestAnimationFrame(_ =>
+            {
+                StartupMarks.Mark("frame1");
+                RequestAnimationFrame(_ =>
+                {
+                    StartupMarks.Mark("frame2");
+                    _firstFramesDone?.Invoke();
+                });
+            });
         }
     }
 

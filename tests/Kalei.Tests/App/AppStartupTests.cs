@@ -64,21 +64,21 @@ public sealed class AppStartupTests : IDisposable
     [Fact]
     public async Task The_work_runs_off_the_calling_thread_and_the_constructor_does_not_wait_for_it()
     {
-        var caller = Environment.CurrentManagedThreadId;
-        var worker = -1;
+        using var started = new ManualResetEventSlim();
         using var gate = new ManualResetEventSlim();
 
         var startup = new AppStartup(new ConversionJournal(JournalFolder), () =>
         {
-            worker = Environment.CurrentManagedThreadId;
+            started.Set();
             gate.Wait(TestContext.Current.CancellationToken);
             return Catalog();
         }, () => true);
 
-        Assert.False(startup.Ready.IsCompleted); // the constructor came back while the work waits for the gate
+        // This thread now waits: if the work ran on it (or needed it), it could never signal. The 30 s only keeps a broken build from hanging.
+        Assert.True(started.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+        Assert.False(startup.Ready.IsCompleted); // the constructor had come back while the work waits for the gate
         gate.Set();
         await startup.Ready;
-        Assert.NotEqual(caller, worker);
     }
 
     [Fact]

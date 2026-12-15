@@ -1,0 +1,68 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Text;
+
+namespace Kalei.App;
+
+/// <summary>
+/// Time markers of the cold start (ticket 10a, criterion 8; the method of tickets 03c and W7). A mark is a name and the UTC time and costs nothing
+/// that matters; the report is written once, after the last mark, only if the App was started with <c>--startup-marks &lt;file&gt;</c>, so the
+/// binary that is measured is the binary that ships. Times are milliseconds from the creation of the process. "runtime" is the first managed code
+/// (apphost, runtime start); "frame2" is the second frame after the window opened, the figure of W7; "ready" is the moment the recovery, the
+/// manifests and the sandbox set-up are done and the first file may be inspected. No path, user name or computer name is ever written (S10).
+/// </summary>
+public static class StartupMarks
+{
+    public const string Argument = "--startup-marks";
+
+    private static readonly string[] Names = new string[16];
+    private static readonly long[] Ticks = new long[16];
+    private static int s_count;
+
+    /// <summary>Where the report goes; null when the App was not asked to measure.</summary>
+    public static string? OutputFile { get; set; }
+
+    [ModuleInitializer]
+    internal static void Init() => Mark("runtime");
+
+    public static void Mark(string name)
+    {
+        var i = Interlocked.Increment(ref s_count) - 1;
+        if (i < Names.Length)
+        {
+            Names[i] = name;
+            Ticks[i] = DateTime.UtcNow.Ticks;
+        }
+    }
+
+    /// <summary>The file named after <c>--startup-marks</c>, or null if the arguments are anything else.</summary>
+    public static string? FileFrom(string[] args) => args is [Argument, { Length: > 0 } file] ? file : null;
+
+    /// <summary>Appends one JSON line to <see cref="OutputFile"/>; false if there is nothing to write.</summary>
+    public static bool WriteReport(string build)
+    {
+        if (OutputFile is not { } file)
+        {
+            return false;
+        }
+
+        var inv = CultureInfo.InvariantCulture;
+        using var process = Process.GetCurrentProcess();
+        var t0 = process.StartTime.ToUniversalTime().Ticks;
+        var line = new StringBuilder(512);
+        line.Append("{\"build\":\"").Append(build).Append("\",\"marks\":{");
+        var n = Math.Min(s_count, Names.Length);
+        for (var i = 0; i < n; i++)
+        {
+            line.Append(i > 0 ? "," : "").Append('"').Append(Names[i]).Append("\":").Append(((Ticks[i] - t0) / 10000.0).ToString("F1", inv));
+        }
+
+        line.Append("},\"assemblies\":").Append(AppDomain.CurrentDomain.GetAssemblies().Length.ToString(inv))
+            .Append(",\"cpuMs\":").Append(process.TotalProcessorTime.TotalMilliseconds.ToString("F0", inv))
+            .Append(",\"peakWorkingSetMB\":").Append((process.PeakWorkingSet64 / 1048576.0).ToString("F1", inv))
+            .Append(",\"cpus\":").Append(Environment.ProcessorCount.ToString(inv)).Append("}\n");
+        File.AppendAllText(file, line.ToString());
+        return true;
+    }
+}
