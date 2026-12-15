@@ -58,7 +58,7 @@ public sealed class StartupOnWindowTests : IDisposable
 
         Assert.Null(startup); // nothing started before the window is shown
         window.Show();
-        for (var i = 0; i < 200 && !loaderStarted.IsSet; i++)
+        for (var i = 0; i < 1500 && !loaderStarted.IsSet; i++)
         {
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();

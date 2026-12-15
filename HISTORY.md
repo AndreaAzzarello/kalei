@@ -2,9 +2,18 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a, closing fixes after the review
+- CI: the Worker is published into `publish/app/worker` and the smoke steps use that path (the clean-up command works on `worker\`). `PublishedAppTests` now writes `kalei.portable` (data under its own folder, never the real one), publishes the Worker into `worker\` and asserts the clean-up exit code 0.
+- Cancelling a load while the Worker is silent: tested with the real `FileInspector` (remove, and a second drop); no exception reaches the window and the Worker ends. No change needed.
+- Accent: the fade now sets the end colour first and animates with `FillMode.None`, so nothing is held; three sequence tests (animated then instant, two in a row, overlapping).
+- Window position: after the reduction to the work area it is centred again (`WindowSizing.Center`, tested at 1920x1080 at 200%).
+- `FileInspector` applies the Limits of a Conversion (size and Worker memory); over the limit it is E_SIZE with no Worker started, and the card says "The file is too large." The unused `startup.working` text is removed.
+- Criterion 9 on the real window: the recovery starts after the frames, off the UI thread (a posted job runs while the work waits), a drop waits for it, and the orphan and its entry are gone.
+- ticket-0: the spike comparison is now by phase, from variant a of 03a published and run interleaved in one session.
+
 ## 2026-12-15 — Ticket 10a, step 6: the logotype font, Convert disabled, layout in tickets 30 and 31
 - Font: static SemiBold TTF of the official repository (commit and SHA-256 in `assets/fonts/SOURCE.md`) cut by `build-font.py` (fontTools 4.69.1) to the TRD subset: 8,628 bytes, embedded as an Avalonia resource under the family `Bricolage Grotesque SemiBold` (fallback Segoe UI). Tests: the logotype resolves to the Bricolage family and holds the letters of "kalei"; a wrong family name does not (so the test can fail).
-- Start-up impact, warm and interleaved (10 starts each): second frame 1018 ms with the font, 1021 ms without: no measurable difference (details and phases in ticket-0). The 603 ms of the earlier run against the 418 ms of the spike come from the window itself (about 100 ms to create it, 90 ms to open it), not from the font; not optimised.
+- Start-up impact, warm and interleaved (10 starts each): second frame 1018 ms with the font, 1021 ms without: no measurable difference (details and phases in ticket-0). Against the spike (variant a, same markers, interleaved in one session) the shipped App is 80 ms slower at the second frame: the platform start is the same (framework ready 498 against 504 ms), the real window costs about 66 ms more to build and the second frame comes about 40 ms later; the 418 ms of 03a was another session and cannot be compared. Not optimised.
 - Owner decisions: Worker in `worker\` approved (tickets 30 and 31 and issues #37 and #38 now have the criterion: ZIP and installer keep the structure and the access goes to `worker\` only). Convert stays disabled until ticket 10b connects it (no active button that does nothing).
 
 ## 2026-12-15 — Ticket 10a, step 10: documents
@@ -26,7 +35,7 @@ Dated entries, newest first, 5–8 lines each, updated at every commit. No sensi
 - Accent transition: 240 ms ease-out cross-fade plus one 120 degree step of the Bloom; with Windows "Reduce animations" on (read at each change through `WindowsAnimations`, `SPI_GETCLIENTAREAANIMATION`) the colour changes at once and no animation is made (test).
 - Size: preferred 560x640, reduced to the work area when the window opens, never below 480x440. The brief said 560x640 and 480x560, which does not fit 1920x1080 at 200% (about 460 DIP of client); design-brief updated in the documents step.
 - Layout tests (headless, real Skia layout): empty state, worst card (200-character name, mismatch and first-frame notices, preview) and an unconvertible file, in English and Italian, at 560x640, 560x460 and 480x440: nothing needs scrolling. A test shows the check fails at 560x200. Accessibility tests: names for Drop zone, Choose files, card, preview, remove, target list, Settings; keyboard focus and arrow keys on the targets.
-- New test-only package `Avalonia.Headless` 12.1.6 (MIT), used with the session API because the xunit.v2 integration package does not fit xunit.v3.
+- New test-only package `Avalonia.Headless` 12.1.6 (MIT), used with the session API (the xunit integration packages are not used).
 
 ## 2026-12-15 — Ticket 10a, step 4: the ViewModel of the main window
 - `MainViewModel` (no window code): states Empty, FileDropped, TargetChosen; card (name, real Format, size in the language, Category, notices, preview or none), target list from the manifests with the preselected one, plain messages for an unknown file, an unreadable file, no sandbox and no manifests. Nothing is inspected before the start-up is ready; a newer drop replaces an older one still being read (the late answer is ignored).
@@ -35,7 +44,7 @@ Dated entries, newest first, 5–8 lines each, updated at every commit. No sensi
 
 ## 2026-12-15 — Ticket 10a, step 3: English and Italian strings (criterion 5)
 - Mechanism: `Strings/en.txt` and `it.txt`, key=text lines embedded in `Kalei.App`, read once by `Localizer` into a dictionary. No resource manager, no satellite assembly, no reflection over names: nothing for the trimmer to remove and nothing to load at a cold start. This differs from a table in C# because settings.md says text never appears in code. Language: Italian for any `it*` system culture, English otherwise; sizes and numbers follow it.
-- Tests: same keys and same `{n}` places in both languages, no empty text, fallback to English, a missing key shows itself. The trimmed published build is checked in the closing steps (the published App is started in Italian).
+- Tests: same keys and same `{n}` places in both languages, no empty text, fallback to English, a missing key shows itself. The trimmed published build is checked in the closing steps (the published App test checks both resources are inside it; Italian text on screen is checked by the layout tests, not by starting the published App in Italian).
 
 ## 2026-12-15 — Ticket 10a, step 2: start-up work off the UI thread (criterion 9)
 - `AppStartup`: recovery of the journal, loading of the manifests and preparation of the sandbox run on a thread-pool thread; `Ready` ends when all three are done and every Probe, Preview and Conversion awaits it. `ConversionJournal.In(paths)` is the one place that says the journal lives in `DataFolder/journal`. `Program.Main` builds nothing when there are no arguments.
