@@ -100,4 +100,47 @@ public sealed class WindowBehaviourTests
         Assert.Equal("jpg", model.SelectedTarget!.Format);
         window.Close();
     });
+
+    [Fact]
+    public Task An_animated_change_does_not_lock_the_colour_so_that_Reduce_animations_still_works_after_it() => HeadlessApp.RunAsync(async () =>
+    {
+        var bloom = new BloomIcon();
+        var brush = new SolidColorBrush(Palette.Accent("other", false));
+        var animate = true;
+        var transition = new AccentTransition(brush, bloom, () => animate);
+
+        await transition.ToAsync(Palette.Accent("image", false));
+        animate = false;
+        await transition.ToAsync(Palette.Accent("other", false));
+
+        Assert.Equal(Palette.Accent("other", false), brush.Color);
+    });
+
+    [Fact]
+    public Task Two_animated_changes_in_a_row_end_on_the_last_colour() => HeadlessApp.RunAsync(async () =>
+    {
+        var bloom = new BloomIcon();
+        var brush = new SolidColorBrush(Palette.Accent("other", false));
+        var transition = new AccentTransition(brush, bloom, () => true);
+
+        await transition.ToAsync(Palette.Accent("image", false));
+        await transition.ToAsync(Palette.Accent("spreadsheet", false));
+
+        Assert.Equal(Palette.Accent("spreadsheet", false), brush.Color);
+        Assert.Equal(240, bloom.Angle);
+    });
+
+    [Fact]
+    public Task A_second_change_that_starts_before_the_first_ends_still_ends_on_the_last_colour() => HeadlessApp.RunAsync(async () =>
+    {
+        var bloom = new BloomIcon();
+        var brush = new SolidColorBrush(Palette.Accent("other", false));
+        var transition = new AccentTransition(brush, bloom, () => true);
+
+        var first = transition.ToAsync(Palette.Accent("image", false));
+        var second = transition.ToAsync(Palette.Accent("document", false));
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(Palette.Accent("document", false), brush.Color);
+    });
 }

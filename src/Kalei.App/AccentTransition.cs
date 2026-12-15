@@ -27,14 +27,20 @@ public sealed class AccentTransition(SolidColorBrush accent, BloomIcon bloom, Fu
             return;
         }
 
+        // The end value is set first and the animations only draw the way there (FillMode.None): nothing is held after they end, so a later
+        // instant change (Reduce animations turned on) or a change that overlaps this one cannot be hidden by an animation value.
+        var from = accent.Color;
+        var fromAngle = bloom.Angle;
+        accent.Color = target;
+        bloom.Angle = (fromAngle + 120) % 360;
         var fade = new Animation
         {
             Duration = Duration,
             Easing = new CubicEaseOut(),
-            FillMode = FillMode.Forward,
+            FillMode = FillMode.None,
             Children =
             {
-                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(SolidColorBrush.ColorProperty, accent.Color) } },
+                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(SolidColorBrush.ColorProperty, from) } },
                 new KeyFrame { Cue = new Cue(1), Setters = { new Setter(SolidColorBrush.ColorProperty, target) } },
             },
         };
@@ -42,16 +48,13 @@ public sealed class AccentTransition(SolidColorBrush accent, BloomIcon bloom, Fu
         {
             Duration = Duration,
             Easing = new CubicEaseOut(),
-            FillMode = FillMode.Forward,
+            FillMode = FillMode.None,
             Children =
             {
-                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(BloomIcon.AngleProperty, bloom.Angle) } },
-                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(BloomIcon.AngleProperty, bloom.Angle + 120) } },
+                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(BloomIcon.AngleProperty, fromAngle) } },
+                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(BloomIcon.AngleProperty, fromAngle + 120) } },
             },
         };
-        var to = bloom.Angle + 120;
         await Task.WhenAll(fade.RunAsync(accent), turn.RunAsync(bloom));
-        accent.Color = target;
-        bloom.Angle = to % 360;
     }
 }

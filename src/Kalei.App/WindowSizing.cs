@@ -12,4 +12,8 @@ public static class WindowSizing
     /// <param name="availableHeight">Height of the work area in DIP, less the frame (title bar included).</param>
     public static (double Width, double Height) Fit(double availableWidth, double availableHeight) =>
         (Math.Min(PreferredWidth, Math.Max(MinWidth, availableWidth)), Math.Min(PreferredHeight, Math.Max(MinHeight, availableHeight)));
+
+    /// <summary>Top-left corner (physical pixels) that centres a window of <paramref name="outer"/> size inside the work area; never above or left of it.</summary>
+    public static (int X, int Y) Center(int areaX, int areaY, int areaWidth, int areaHeight, int outerWidth, int outerHeight) =>
+        (areaX + Math.Max(0, (areaWidth - outerWidth) / 2), areaY + Math.Max(0, (areaHeight - outerHeight) / 2));
 }

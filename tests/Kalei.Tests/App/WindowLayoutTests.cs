@@ -73,4 +73,13 @@ public sealed class WindowLayoutTests
         Assert.Equal((560.0, 640.0), WindowSizing.Fit(1366, 696)); // 1366x768 at 100%
         Assert.Equal((WindowSizing.MinWidth, WindowSizing.MinHeight), WindowSizing.Fit(100, 100));
     }
+
+    [Fact]
+    public void A_reduced_window_is_centred_in_the_work_area_and_never_above_it()
+    {
+        // 1920x1080 at 200%: work area 1920x984 physical pixels (taskbar 96), window 592x(460+32) DIP = 1184x984 px.
+        Assert.Equal((368, 0), WindowSizing.Center(0, 0, 1920, 984, 1184, 984));
+        Assert.Equal((368, 0), WindowSizing.Center(0, 0, 1920, 984, 1184, 1200)); // taller than the area: the top stays on screen
+        Assert.Equal((100 + 368, 40 + 0), WindowSizing.Center(100, 40, 1920, 984, 1184, 984)); // a second screen
+    }
 }

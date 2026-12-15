@@ -79,6 +79,12 @@ public sealed partial class MainWindow : Window
         var (width, height) = WindowSizing.Fit((screen.WorkingArea.Width / screen.Scaling) - frame.Width, (screen.WorkingArea.Height / screen.Scaling) - frame.Height);
         Width = Math.Min(Width, width); // only ever smaller than asked: a screen never makes the window bigger
         Height = Math.Min(Height, height);
+
+        // The window was centred (CenterScreen) at its preferred size before it was reduced; centre it again at the new size, so its title
+        // bar can never end up above the top of the work area.
+        var area = screen.WorkingArea;
+        var (x, y) = WindowSizing.Center(area.X, area.Y, area.Width, area.Height, (int)((Width + frame.Width) * screen.Scaling), (int)((Height + frame.Height) * screen.Scaling));
+        Position = new PixelPoint(x, y);
     }
 
     private void ApplyOnAccent() => ((SolidColorBrush)Application.Current!.Resources["OnAccentBrush"]!).Color = Palette.OnAccent(IsDark);
