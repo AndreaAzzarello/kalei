@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09a: ReadyToRun Worker confirmed on the VM, kit label fixed
+- VM (Windows 10 22H2), kit `E:\KaleiVM-09a-r2r`: 20 of 20 proofs pass; cold Hello after `Start` median 336.2 ms (330 to 386.5) against 720 ms of the 07b Worker; first start after the copy 589.8 ms; nothing above 2.5 s. Recorded in ticket-0 and ADR 0001.
+- Kit: the report said "non ReadyToRun" whatever was published. It now reads the PE header of the published Worker (`Test-ReadyToRun` in `lib/common.ps1`) and prints ReadyToRun, non ReadyToRun or "non determinabile"; checked on a ReadyToRun and a plain publish.
+
 ## 2026-12-15 — Ticket 09a, review decisions on PR #72
 - **E_MEM rule, narrow version** (owner decision: narrow if the Job message arrives for a libvips allocation): it does, 5 of 5 runs of the 200 MB test with the rule keyed only on the kernel message, plus every run logged earlier. `WorkerEndCause.MemoryLimit` is now the message (a fact); new `MemoryPeak` is the 70% peak inference, which can still turn a vanished Worker into `E_MEM` but never rewrites an honest `E_CORRUPT`/`E_IO`. Unit tests for both; the truncated 250 MP file stays `E_CORRUPT`. The 90% fallback was not needed. Written in architecture.md and ipc-spec.md.
 - **ReadyToRun on for the Worker** (`PublishReadyToRun` in its csproj): ADR 0001, TRD, release-pipeline, CI step name and the weight budget in ticket-0 updated (Worker 20.1 MB zipped, with the App about 43.6 MB, under 45 MB). The VM kit now builds the Worker as shipped; `build-kit.ps1 -Target E:\KaleiVM-09a-r2r`. Cold start on the VM: the owner confirms.
