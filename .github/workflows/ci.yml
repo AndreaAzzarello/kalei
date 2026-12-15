@@ -67,7 +67,7 @@ jobs:
       - name: Format check
         run: dotnet format Kalei.slnx --verify-no-changes --no-restore
 
-      - name: Publish Worker (trimmed, warnings as errors)
+      - name: Publish Worker (ReadyToRun and trimmed, warnings as errors)
         run: dotnet publish src/Kalei.Worker.Builtin -c Release -r win-x64 --self-contained --no-restore -p:TreatWarningsAsErrors=true -o publish/worker
 
       - name: Smoke test of the trimmed Worker

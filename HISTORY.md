@@ -2,6 +2,13 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09a, review decisions on PR #72
+- **E_MEM rule, narrow version** (owner decision: narrow if the Job message arrives for a libvips allocation): it does, 5 of 5 runs of the 200 MB test with the rule keyed only on the kernel message, plus every run logged earlier. `WorkerEndCause.MemoryLimit` is now the message (a fact); new `MemoryPeak` is the 70% peak inference, which can still turn a vanished Worker into `E_MEM` but never rewrites an honest `E_CORRUPT`/`E_IO`. Unit tests for both; the truncated 250 MP file stays `E_CORRUPT`. The 90% fallback was not needed. Written in architecture.md and ipc-spec.md.
+- **ReadyToRun on for the Worker** (`PublishReadyToRun` in its csproj): ADR 0001, TRD, release-pipeline, CI step name and the weight budget in ticket-0 updated (Worker 20.1 MB zipped, with the App about 43.6 MB, under 45 MB). The VM kit now builds the Worker as shipped; `build-kit.ps1 -Target E:\KaleiVM-09a-r2r`. Cold start on the VM: the owner confirms.
+- **Flaky `PreviewTooBig`** (CI gave Time, expected Protocol): cause, the in-process watchdog (0.5 s heartbeat) fired before a loaded runner let the scripted Worker write its first frame. A violation decided by a frame has no business depending on the watchdog: the violation tests (in-process and process) now use a 60 s watchdog unless the case is one of the three timing cases.
+- **S7 test added**: `The_Worker_creates_no_file_during_Convert_Probe_and_Preview` on the 250 MP picture: no new file in the AppContainer folder of the profile or in the test folder beyond the Output file (the Core's journal excluded). Windows\Temp is not snapshotted: other processes write there.
+- JPEG 65,500 px accepted by the owner (matrix and ticket 25 criterion 6 already carry it).
+
 ## 2026-12-15 — Ticket 09a, closing checks
 - Corrected after review: the ReadyToRun figures are "total" (from before the process starts to the Hello, the metric of the 206 ms of 07b), now with the "after `Start`" figures beside them and a second run of the first-start sample (333 and 697 ms not ReadyToRun, 141 and 260 ms ReadyToRun: it varies). Removed a claim about 16-bit sources that was not measured. New test: a 250 MP PNG cut at 95% to WebP ends `E_CORRUPT`, not `E_MEM`.
 - The security audit was one focused source pass, not the full multi-agent workflow of the skill.

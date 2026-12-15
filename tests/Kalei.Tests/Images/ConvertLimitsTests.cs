@@ -98,6 +98,33 @@ public sealed class ConvertLimitsTests : IDisposable
         Assert.Equal(ErrorCode.Corrupt, result.Error);
     }
 
+    /// <summary>S7: the Worker creates no file, not even a spill of libvips, while it converts, probes or previews the largest picture it accepts.</summary>
+    [Fact]
+    public async Task The_Worker_creates_no_file_during_Convert_Probe_and_Preview()
+    {
+        var source = await MakeLimitPictureAsync("png");
+        var container = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", _sandbox.Setup.ProfileName);
+        string[] Snapshot() => [.. new[] { container, _root.Path }.Where(Directory.Exists)
+            .SelectMany(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories))
+            .Where(f => !f.StartsWith(_root.Combine("data") + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal)).Order(StringComparer.Ordinal)]; // the journal of the Core is the Core's, and is checked by AssertNothingLeftBehind
+        var before = Snapshot();
+
+        var convert = await _kit.ConvertAsync(source, "webp");
+        Assert.True(convert.Succeeded, convert.Error?.ToString());
+        var afterConvert = Snapshot();
+        Assert.Equal(before.Append(convert.OutputPath!).Order(StringComparer.Ordinal), afterConvert); // the Output file and nothing else (the journal entry is gone after Commit)
+
+        using var handle = File.OpenHandle(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var session = new WorkerSession(_sandbox.Launcher(BuiltinWorkerTests.BuiltinExe), Core.Modules.ModuleCatalog.LoadFolder(ModuleCatalogTests.ShippedModules),
+            _kit.Log, WatchdogTimes.Default);
+        var options = new RequestOptions { Timeout = TimeSpan.FromSeconds(60), Handles = [handle] };
+        var token = (int)handle.DangerousGetHandle();
+        Assert.True((await session.RunAsync(new ProbeMessage { Source = token, Candidate = "png" }, options, null, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.RunAsync(new PreviewMessage { Source = token, MaxSize = 512 }, options, null, TestContext.Current.CancellationToken)).Succeeded);
+
+        Assert.Equal(afterConvert, Snapshot());
+    }
+
     /// <summary>A solid picture of 249,987,721 pixels (the largest square under the 250 MP default) in the given Format, a few MB on disk.</summary>
     private async Task<string> MakeLimitPictureAsync(string format)
     {

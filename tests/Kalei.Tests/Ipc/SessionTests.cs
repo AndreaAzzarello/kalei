@@ -27,11 +27,11 @@ public sealed class SessionTests
 
     private static async Task<(RequestOutcome Outcome, ListLog Log, ITestLauncher Launcher)> RunAsync(
         Transport transport, string behaviour, IpcMessage request, long? sourceSize = null, TimeSpan? timeout = null,
-        IProgress<ProgressMessage>? progress = null, CancellationTokenSource? cancelSource = null)
+        IProgress<ProgressMessage>? progress = null, CancellationTokenSource? cancelSource = null, WatchdogTimes? times = null)
     {
         var launcher = TestLaunchers.For(transport, behaviour);
         var log = new ListLog();
-        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), log, TestLaunchers.Times(transport));
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), log, times ?? TestLaunchers.Times(transport));
         var options = new RequestOptions { Timeout = timeout ?? TimeSpan.FromSeconds(30), SourceSize = sourceSize };
         var outcome = await session.RunAsync(request, options, progress, cancelSource?.Token ?? TestContext.Current.CancellationToken);
         return (outcome, log, launcher);
@@ -173,8 +173,12 @@ public sealed class SessionTests
     [MemberData(nameof(Failures))]
     public async Task InProcess_Violation_EndsTheWorkerWithTheCodeAndTheReason(string behaviour, string request, ErrorCode code, ProtocolReason reason)
     {
+        // Only the three timing cases depend on the watchdog; for every other violation the verdict comes from a frame, so the watchdog
+        // is out of the way (on a loaded CI runner the Worker may need longer than the short in-process times to write its first frame).
+        var timing = reason is ProtocolReason.HelloTimeout or ProtocolReason.Heartbeat or ProtocolReason.Timeout;
         var (outcome, log, launcher) = await RunAsync(Transport.InProcess, behaviour, RequestFor(request),
-            sourceSize: 1000, timeout: request == "timeout" ? TimeSpan.FromMilliseconds(400) : null);
+            sourceSize: 1000, timeout: request == "timeout" ? TimeSpan.FromMilliseconds(400) : null,
+            times: timing ? null : new WatchdogTimes { Hello = TimeSpan.FromSeconds(60), Heartbeat = TimeSpan.FromSeconds(60), CancelGrace = TimeSpan.FromSeconds(60), FinalGrace = TimeSpan.FromSeconds(60) });
 
         Assert.Equal(code, outcome.Error);
         Assert.Equal(reason, outcome.Reason);
@@ -188,8 +192,10 @@ public sealed class SessionTests
     [MemberData(nameof(Failures))]
     public async Task Process_Violation_EndsTheWorkerWithTheCodeAndTheReason(string behaviour, string request, ErrorCode code, ProtocolReason reason)
     {
+        var timing = reason is ProtocolReason.HelloTimeout or ProtocolReason.Heartbeat or ProtocolReason.Timeout;
         var (outcome, log, launcher) = await RunAsync(Transport.Process, behaviour, RequestFor(request),
-            sourceSize: 1000, timeout: request == "timeout" ? TimeSpan.FromMilliseconds(1500) : null);
+            sourceSize: 1000, timeout: request == "timeout" ? TimeSpan.FromMilliseconds(1500) : null,
+            times: timing ? null : new WatchdogTimes { Hello = TimeSpan.FromSeconds(60), Heartbeat = TimeSpan.FromSeconds(60), CancelGrace = TimeSpan.FromSeconds(60), FinalGrace = TimeSpan.FromSeconds(60) });
 
         Assert.Equal(code, outcome.Error);
         Assert.Equal(reason, outcome.Reason);
@@ -284,6 +290,7 @@ public sealed class SessionTests
 
     [Theory]
     [InlineData(WorkerEndCause.MemoryLimit, ErrorCode.Mem)]
+    [InlineData(WorkerEndCause.MemoryPeak, ErrorCode.Mem)]
     [InlineData(WorkerEndCause.TimeLimit, ErrorCode.Time)]
     [InlineData(WorkerEndCause.None, ErrorCode.Crash)]
     public async Task ChannelClosedBySandboxLimit_IsEMemOrETime_OtherwiseECrash(WorkerEndCause cause, ErrorCode expected)
@@ -318,6 +325,7 @@ public sealed class SessionTests
 
     [Theory]
     [InlineData("WorkerError", WorkerEndCause.MemoryLimit, ErrorCode.Mem)] // libvips ran out of memory at the cap and said "corrupt": the Job knows better
+    [InlineData("WorkerError", WorkerEndCause.MemoryPeak, ErrorCode.Corrupt)] // a peak near the cap is an inference: a large corrupt file stays E_CORRUPT
     [InlineData("WorkerError", WorkerEndCause.None, ErrorCode.Corrupt)]
     [InlineData("WorkerError", WorkerEndCause.TimeLimit, ErrorCode.Corrupt)] // only memory is blamed on an honest error
     [InlineData("Normal", WorkerEndCause.MemoryLimit, null)] // a success stays a success
