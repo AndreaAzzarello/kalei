@@ -134,6 +134,16 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task A_file_over_the_size_limit_says_so_and_offers_no_target()
+    {
+        var vm = Make(new InspectedFile { Name = "a.png", Format = "png", Category = "image", Length = 5_000_000_000, Error = ErrorCode.Size });
+
+        await vm.LoadAsync("a.png");
+
+        Assert.Equal(("The file is too large.", 0, false), (vm.Message, vm.Targets.Count, vm.CanConvert));
+    }
+
+    [Fact]
     public async Task Removing_the_file_goes_back_to_the_empty_state_and_the_neutral_accent()
     {
         var vm = Make(Png());

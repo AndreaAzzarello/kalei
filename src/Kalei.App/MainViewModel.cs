@@ -168,6 +168,10 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         {
             Message = text["card.error.io"];
         }
+        else if (info.Error == ErrorCode.Size)
+        {
+            Message = text["card.error.size"];
+        }
         else if (info.Format is null)
         {
             Message = text["card.unsupported"];

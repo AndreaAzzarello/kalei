@@ -22,6 +22,5 @@ category.image=Image
 category.document=Document
 category.spreadsheet=Spreadsheet
 category.other=Other
-startup.working=Getting ready
 startup.sandbox=Kalei cannot start its safe converter on this PC. Nothing can be converted.
 startup.modules=Kalei cannot read its list of formats. Reinstall Kalei.

@@ -22,6 +22,5 @@ category.image=Immagine
 category.document=Documento
 category.spreadsheet=Foglio di calcolo
 category.other=Altro
-startup.working=Preparazione
 startup.sandbox=Kalei non riesce ad avviare il suo convertitore sicuro su questo PC. Non si può convertire nulla.
 startup.modules=Kalei non riesce a leggere l'elenco dei formati. Reinstalla Kalei.

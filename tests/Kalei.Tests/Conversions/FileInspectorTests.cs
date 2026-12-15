@@ -58,6 +58,17 @@ public sealed class FileInspectorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_over_the_size_limit_is_E_SIZE_and_starts_no_Worker()
+    {
+        var launcher = new CountingLauncher();
+        var limits = new ConversionLimits { MaxImageBytes = 8 }; // the PNG signature alone is 8 bytes: this file is over it
+        var info = await new FileInspector(launcher, FakeCatalog.Create(), new BuiltinWorkerTests.NoLog(), limits)
+            .InspectAsync(Write("a.png", Png), TestContext.Current.CancellationToken);
+
+        Assert.Equal((ErrorCode.Size, 0), (info.Error, launcher.Started));
+    }
+
+    [Fact]
     public async Task A_failed_preview_is_no_preview_and_no_error()
     {
         var info = await Inspector("PreviewLengthMismatch").InspectAsync(Write("a.png", Png), TestContext.Current.CancellationToken);

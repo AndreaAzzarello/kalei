@@ -46,8 +46,10 @@ public interface IFileInspector
 /// What the main window learns about a dropped file (architecture, "Conversion lifecycle", steps 1 and 2): the Format from the header in the Core,
 /// the frame count by a Probe and the picture by a Preview, both in a sandboxed Worker. The App never decodes anything.
 /// </summary>
-public sealed class FileInspector(ISandboxLauncher launcher, ModuleCatalog catalog, IKaleiLog log) : IFileInspector
+public sealed class FileInspector(ISandboxLauncher launcher, ModuleCatalog catalog, IKaleiLog log, ConversionLimits? limits = null) : IFileInspector
 {
+    private readonly ConversionLimits _limits = limits ?? new ConversionLimits();
+
     /// <summary>Longest side of the Preview, in pixels (the limit of the IPC is 512).</summary>
     public const int PreviewSize = 256;
 
@@ -74,7 +76,12 @@ public sealed class FileInspector(ISandboxLauncher launcher, ModuleCatalog catal
             ExtensionMismatch = detected.ExtensionMismatch,
             ExtensionFormat = detected.ExtensionMismatch ? FormatDetection.FormatOfExtension(Path.GetExtension(path)) : null,
         };
-        if (detected.Format is null || length > ConversionLimits.HardMaxImageBytes)
+        if (length > Math.Min(_limits.MaxImageBytes, ConversionLimits.HardMaxImageBytes))
+        {
+            return info with { Error = ErrorCode.Size }; // the same limit as a Conversion: no Worker is started for a file that could not be converted
+        }
+
+        if (detected.Format is null)
         {
             return info;
         }
@@ -106,7 +113,7 @@ public sealed class FileInspector(ISandboxLauncher launcher, ModuleCatalog catal
             using var source = FileBroker.OpenForInspection(path);
             var outcome = await new WorkerSession(launcher, catalog, log, WatchdogTimes.Default).RunAsync(
                 request((int)source.DangerousGetHandle()),
-                new RequestOptions { Timeout = timeout, Handles = [source] },
+                new RequestOptions { Timeout = timeout, Handles = [source], MemoryLimitBytes = Math.Min(_limits.WorkerMemoryBytes, ConversionLimits.HardMaxWorkerMemoryBytes) },
                 null,
                 cancellationToken).ConfigureAwait(false);
             return outcome.Succeeded ? outcome : null;
