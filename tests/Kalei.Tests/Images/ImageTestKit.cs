@@ -65,6 +65,15 @@ internal sealed class ImageTestKit(SandboxFixture sandbox, TempFolder root)
         return path;
     }
 
+    /// <summary>The same picture in another Format (a test input made with libvips), so that a pair other than PNG to X can be tried.</summary>
+    public string As(string source, string format)
+    {
+        var path = root.Combine(Path.GetFileNameWithoutExtension(source) + "." + format);
+        using var image = Image.NewFromFile(source);
+        image.WriteToFile(path);
+        return path;
+    }
+
     public string Copy(string source, string name)
     {
         var path = root.Combine(name);

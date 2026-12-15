@@ -8,9 +8,6 @@ namespace Kalei.Worker.Builtin.Images;
 /// <summary>The images Module: libvips behind the IPC requests. Everything runs on a worker thread so heartbeats and Cancel keep flowing.</summary>
 internal sealed class ImagesEngine : IRequestHandler
 {
-    /// <summary>The quality of JPG and WebP until the Options arrive (ticket 09b): the default of docs/module-manifest.md.</summary>
-    private const int DefaultQuality = 82;
-
     /// <summary>The largest width or height a ProbeResult may carry (IPC v1).</summary>
     private const int MaxProbeSide = 1_000_000;
 
@@ -130,14 +127,21 @@ internal sealed class ImagesEngine : IRequestHandler
         }
 
         // From the header, before a single pixel is decoded (S2). The hard maximum is the Worker's own: a limit never comes from a manifest.
-        if ((long)image.Width * image.Height > Math.Min(request.Limits.Pixels, ConversionLimits.HardMaxPixels)
-            || (s_maxSide.TryGetValue(request.To, out var maxSide) && Math.Max(image.Width, image.Height) > maxSide))
+        if ((long)image.Width * image.Height > Math.Min(request.Limits.Pixels, ConversionLimits.HardMaxPixels))
+        {
+            return new ErrorMessage { Code = ErrorCode.Pixels };
+        }
+
+        // The side limit of the target Format is about what is written, so it is checked on the picture after "maxSize".
+        using var scaled = ScaledDown(image, Int(request, "maxSize"));
+        var picture = scaled ?? image;
+        if (s_maxSide.TryGetValue(request.To, out var maxSide) && Math.Max(picture.Width, picture.Height) > maxSide)
         {
             return new ErrorMessage { Code = ErrorCode.Pixels };
         }
 
         var pages = Pages(image);
-        Save(image, output, request.To);
+        Save(picture, output, request);
         output.Flush();
         return new ResultMessage { OutputBytes = file.Length, Warnings = pages > 1 ? [Notice.FirstFrameOnly] : null };
     }
@@ -146,27 +150,48 @@ internal sealed class ImagesEngine : IRequestHandler
     /// The saver is chosen by the target Format, never by a suffix. Metadata is not kept at all (<c>keep none</c>): the rule "remove GPS,
     /// keep the rest" is ticket 09b's, and until then nothing can leak. A JPEG has no alpha: transparency goes onto white.
     /// </summary>
-    private static void Save(Image image, Stream output, string to)
+    private static void Save(Image image, Stream output, ConvertMessage request)
     {
-        switch (to)
+        switch (request.To)
         {
             case "png":
-                image.PngsaveStream(output, keep: Enums.ForeignKeep.None);
+                image.PngsaveStream(output, compression: Int(request, "pngCompression"), keep: Enums.ForeignKeep.None);
                 break;
             case "jpg":
                 using (var flat = image.HasAlpha() ? image.Flatten([255.0, 255.0, 255.0]) : image)
                 {
-                    flat.JpegsaveStream(output, q: DefaultQuality, keep: Enums.ForeignKeep.None);
+                    flat.JpegsaveStream(output, q: Int(request, "quality"), keep: Enums.ForeignKeep.None);
                 }
 
                 break;
             case "webp":
-                image.WebpsaveStream(output, q: DefaultQuality, keep: Enums.ForeignKeep.None);
+                image.WebpsaveStream(output, q: Int(request, "quality"), lossless: Flag(request, "lossless"), keep: Enums.ForeignKeep.None);
                 break;
             default:
-                image.TiffsaveStream(output, compression: Enums.ForeignTiffCompression.Deflate, keep: Enums.ForeignKeep.None);
+                image.TiffsaveStream(output, compression: TiffCompression(request), keep: Enums.ForeignKeep.None);
                 break;
         }
+    }
+
+    /// <summary>The value of an Option, or null when it is not set. The registry has already checked it against the manifest and filled the defaults.</summary>
+    private static int? Int(ConvertMessage request, string key) => request.Options.TryGetValue(key, out var value) ? value.GetInt32() : null;
+
+    private static bool? Flag(ConvertMessage request, string key) => request.Options.TryGetValue(key, out var value) ? value.GetBoolean() : null;
+
+    private static Enums.ForeignTiffCompression TiffCompression(ConvertMessage request) =>
+        request.Options.TryGetValue("tiffCompression", out var value) ? value.GetString() switch
+        {
+            "none" => Enums.ForeignTiffCompression.None,
+            "lzw" => Enums.ForeignTiffCompression.Lzw,
+            _ => Enums.ForeignTiffCompression.Deflate,
+        }
+        : Enums.ForeignTiffCompression.Deflate;
+
+    /// <summary>The picture scaled so that its longer side is <paramref name="maxSide"/>, or null: no limit set, or it already fits (never enlarges).</summary>
+    private static Image? ScaledDown(Image image, int? maxSide)
+    {
+        var longer = Math.Max(image.Width, image.Height);
+        return maxSide is { } max && longer > max ? image.Resize((double)max / longer) : null;
     }
 
     /// <summary>The Format libvips actually decoded the file as, or null for a loader that is not one of ours.</summary>

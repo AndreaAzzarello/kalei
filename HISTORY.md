@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, step 3: the engine honours the Options
+- `quality` (JPG, WebP), `lossless` (WebP), `pngCompression`, `tiffCompression` (none, lzw, deflate) and `maxSize` (longer side, scaled down only) are read from the resolved values; the hard-coded quality 82 is gone (the default now comes from the manifest). No value is read from a manifest by the Worker beyond its own defaults.
+- The side limit of the target Format (WebP 16,383, JPEG 65,500) is checked on the picture after `maxSize`: a 20,000 px wide PNG with `maxSize` 4000 converts to WebP, without it ends with `E_PIXELS`. The pixel limit stays on the Source.
+- Tests read every Output with the independent decoder: size by quality, lossless WebP exact, PNG levels same pixels, TIFF modes, resize keeps proportions and never enlarges.
+
 ## 2026-12-15 — Ticket 09b, step 2: Options in the manifest, one validator for Core and Worker
 - `module.json` (images): `quality`, `lossless`, `pngCompression`, `tiffCompression`, `maxSize` (no `default`), `stripMetadata`, assigned per target Format.
 - New `OptionValidator.Resolve` (Core): key belongs to the pair, type, range, enum value, pattern with a timeout; fills the manifest defaults, leaves out an Option with no default. `ConversionRunner` takes the values and refuses with `E_UNSUPPORTED_OPTION` before any file is opened; `EngineRegistry` checks again and hands the engine the defaults.
