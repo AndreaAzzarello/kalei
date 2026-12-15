@@ -1,0 +1,75 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Kalei.App;
+using Kalei.Core.Conversions;
+using Kalei.Core.Modules;
+using Kalei.Tests.Modules;
+
+namespace Kalei.Tests.App;
+
+/// <summary>Builds the real window with a ViewModel in each state of ticket 10a.</summary>
+internal static class WindowFixture
+{
+    public static readonly ModuleCatalog Catalog = ModuleCatalog.LoadFolder(ModuleCatalogTests.ShippedModules);
+
+    private sealed class FixedInspector(InspectedFile file) : IFileInspector
+    {
+        public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) => Task.FromResult(file);
+    }
+
+    public static InspectedFile Worst(string language) => new()
+    {
+        // The worst case: a 200-character name, the mismatch notice and the first-frame note together, and a preview.
+        Name = new string('x', 196) + ".gif",
+        Length = 1_572_864_000,
+        Format = "gif",
+        Category = "image",
+        ExtensionMismatch = true,
+        ExtensionFormat = language == "it" ? "jpg" : "png",
+        FirstFrameOnly = true,
+        Preview = new PreviewImage(64, 48, new byte[64 * 48 * 4]),
+    };
+
+    public static InspectedFile Plain() => new()
+    {
+        Name = "holiday.png",
+        Length = 482_000,
+        Format = "png",
+        Category = "image",
+        Preview = MakePreview(),
+    };
+
+    // A little gradient, so that a captured frame shows that the preview is drawn.
+    private static PreviewImage MakePreview()
+    {
+        var pixels = new byte[96 * 64 * 4];
+        for (var y = 0; y < 64; y++)
+        {
+            for (var x = 0; x < 96; x++)
+            {
+                var i = ((y * 96) + x) * 4;
+                (pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) = ((byte)(40 + (x * 2)), (byte)(90 + y), (byte)(200 - x), 255);
+            }
+        }
+
+        return new PreviewImage(96, 64, pixels);
+    }
+
+    /// <summary>Opens the window at the given client size, with the file loaded (null: the empty state), and lets layout and the first frames finish.</summary>
+    public static async Task<(MainWindow Window, MainViewModel Model)> OpenAsync(double width, double height, string language, InspectedFile? file, bool dark = false, bool animations = false)
+    {
+        var model = new MainViewModel(new FixedInspector(file ?? new InspectedFile { Name = "" }), Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer(language));
+        var window = new MainWindow(model, () => animations, null) { Width = width, Height = height, WindowStartupLocation = WindowStartupLocation.Manual };
+        Application.Current!.RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+        window.Show();
+        if (file is not null)
+        {
+            await model.LoadAsync("C:\\samples\\file");
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        return (window, model);
+    }
+}

@@ -5,4 +5,29 @@
   <Application.Styles>
     <FluentTheme />
   </Application.Styles>
+
+  <!-- Colour tokens of docs/design-brief.md. The accent is a brush that code changes (Palette), so it can fade or jump. -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="BgBrush" Color="#F6F5F3" />
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextBrush" Color="#1B1B1F" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#5B5B63" />
+          <SolidColorBrush x:Key="LineBrush" Color="#DDDAD4" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="BgBrush" Color="#151518" />
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#1F1F24" />
+          <SolidColorBrush x:Key="TextBrush" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#A3A3AD" />
+          <SolidColorBrush x:Key="LineBrush" Color="#33333B" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <SolidColorBrush x:Key="AccentBrush" Color="#4E5D6B" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+      <FontFamily x:Key="LogoFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+    </ResourceDictionary>
+  </Application.Resources>
 </Application>

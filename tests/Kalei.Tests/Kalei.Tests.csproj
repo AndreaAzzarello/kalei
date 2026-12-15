@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <!-- Test-only (MIT): the window runs in memory, with no screen, for the layout and font tests of ticket 10a. Not a dependency of the product. -->
+    <PackageReference Include="Avalonia.Headless" />
     <!-- Test-only independent WebP decoder (MIT; Avalonia already brings the same version). Not a dependency of the product. -->
     <PackageReference Include="SkiaSharp" />
   </ItemGroup>

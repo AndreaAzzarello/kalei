@@ -2,6 +2,13 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a, step 5: the window (View, layout, accent, accessibility)
+- Layout A "Quiet": header (Bloom, logotype, Settings disabled until ticket 24), dashed Drop zone with Choose files, file card (preview or neutral glyph, name with ellipsis and tooltip, Category glyph and name, Format, size, notices), target chips (the chosen one filled with the accent), Convert (enabled; its action is ticket 10b). Colour tokens in `App.axaml`, accents in `Palette` (contrasts computed in tests: every pair at least 4.5:1, both themes). Light or dark follows Windows. Focus ring 2 px accent, 2 px offset.
+- Accent transition: 240 ms ease-out cross-fade plus one 120 degree step of the Bloom; with Windows "Reduce animations" on (read at each change through `WindowsAnimations`, `SPI_GETCLIENTAREAANIMATION`) the colour changes at once and no animation is made (test).
+- Size: preferred 560x640, reduced to the work area when the window opens, never below 480x440. The brief said 560x640 and 480x560, which does not fit 1920x1080 at 200% (about 460 DIP of client); design-brief updated in the documents step.
+- Layout tests (headless, real Skia layout): empty state, worst card (200-character name, mismatch and first-frame notices, preview) and an unconvertible file, in English and Italian, at 560x640, 560x460 and 480x440: nothing needs scrolling. A test shows the check fails at 560x200. Accessibility tests: names for Drop zone, Choose files, card, preview, remove, target list, Settings; keyboard focus and arrow keys on the targets.
+- New test-only package `Avalonia.Headless` 12.1.6 (MIT), used with the session API because the xunit.v2 integration package does not fit xunit.v3.
+
 ## 2026-12-15 — Ticket 10a, step 4: the ViewModel of the main window
 - `MainViewModel` (no window code): states Empty, FileDropped, TargetChosen; card (name, real Format, size in the language, Category, notices, preview or none), target list from the manifests with the preselected one, plain messages for an unknown file, an unreadable file, no sandbox and no manifests. Nothing is inspected before the start-up is ready; a newer drop replaces an older one still being read (the late answer is ignored).
 - With the preselection the target is chosen at once, so a dropped picture goes straight to TargetChosen with Convert enabled (three actions: drop, check, Convert); FileDropped stays for a file with no target.

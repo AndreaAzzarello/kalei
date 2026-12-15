@@ -39,7 +39,13 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     private IReadOnlyList<string> _notices = [];
     private bool _ready;
 
-    public MainState State { get => _state; private set => Set(ref _state, value); }
+    public MainState State { get => _state; private set { Set(ref _state, value); Raise(nameof(IsEmpty)); Raise(nameof(HasFile)); } }
+
+    public bool IsEmpty => State == MainState.Empty;
+
+    public bool HasFile => State != MainState.Empty;
+
+    public bool HasTargets => _targets.Count > 0;
 
     /// <summary>The Category id of the file: it picks the accent. <c>other</c> while there is no file or the file is unknown.</summary>
     public string Category { get => _category; private set { Set(ref _category, value); Raise(nameof(CategoryName)); } }
@@ -127,6 +133,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         Stop();
         _ready = false;
         _targets.Clear();
+        Raise(nameof(HasTargets));
         FileName = FormatName = SizeText = "";
         Notices = [];
         Message = null;
@@ -184,6 +191,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
             target = TargetFormats.Preselected(start.Catalog, info.Format);
         }
 
+        Raise(nameof(HasTargets));
         SelectedTarget = _targets.FirstOrDefault(t => t.Format == target);
     }
 
