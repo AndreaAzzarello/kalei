@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09a, step 0: libvips in the sandbox (smoke test)
+- NetVips 3.2.0 and NetVips.Native.win-x64 8.18.7 join the Worker only (the dependency test now forbids `NetVips` in the Core and the App, S3). `LibVipsSetup`: untrusted loaders blocked, `VipsForeignLoad` blocked and only the five source loaders unblocked (class names found from the nicknames; a name that does not resolve ends the set-up with `E_NO_CODEC`, because `Block` ignores unknown names without a word), no operation cache. Done on first use, after Hello.
+- **Measured:** in the real AppContainer a Worker reads an inherited handle through libvips (Probe of a PNG gives width and height). It first failed with `E_NO_CODEC`: the sandbox may read the files of the Worker folder but not its subfolders, and a plain build puts `libvips-42.dll` in `runtimes\win-x64\native`. A published Worker has it flat; the csproj now copies it flat in plain builds too.
+- Test infrastructure: all the sandbox test classes now share one `SandboxFixture` (xunit collection). The grant on the Worker folder is one shared entry; a fixture per class removed it when the first class ended, and a W16 test of another class then saw its Worker crash (reproduced with a third class, green again with one fixture).
+- First lines of `ImagesEngine`: Probe, the Source opened by handle (always read from its start) and the error mapping (libvips error `E_CORRUPT`, out of memory `E_MEM`, bad handle `E_IO`). Convert and Preview follow.
+
 ## 2026-12-15 — Ticket 10a: criterion 9, journal recovery at start-up (documents only)
 - New acceptance criterion in `docs/tickets/10a-main-window-file-card.md`: the App runs `ConversionJournal.Recover` in the background (never on the UI thread) before the first Conversion, with a test that an orphaned temporary file and its entry disappear at start-up. Reason: ticket 08 proved the recovery at Core level only, because `Kalei.App` has no start-up path yet. Issue #13 text to be aligned by the owner.
 

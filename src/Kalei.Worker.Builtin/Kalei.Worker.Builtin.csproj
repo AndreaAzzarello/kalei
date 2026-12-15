@@ -16,6 +16,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Engine of the images Module (libvips, LGPL, dynamic). Only this executable may reference it (S3: the Core and the App decode nothing). -->
+    <PackageReference Include="NetVips" />
+    <PackageReference Include="NetVips.Native.win-x64" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A published (RID-specific) Worker has libvips next to the exe. The sandbox may read the files of that folder, not its subfolders
+         (SandboxSetup), so a plain build, which the tests use, gets the same flat layout instead of runtimes\win-x64\native. -->
+    <None Include="$(PkgNetVips_Native_win-x64)\runtimes\win-x64\native\libvips-42.dll" Link="libvips-42.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The IPC tests drive the Worker host directly (in-process) as well as the executable. -->
     <InternalsVisibleTo Include="Kalei.Tests" />
   </ItemGroup>

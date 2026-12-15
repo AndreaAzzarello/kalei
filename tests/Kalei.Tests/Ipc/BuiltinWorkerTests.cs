@@ -31,7 +31,7 @@ public sealed class BuiltinWorkerTests
 
     [Theory]
     [MemberData(nameof(Requests))]
-    public async Task EachRequest_ToTheRealWorker_IsAnsweredWithEFormat_OverRealPipes(string kind)
+    public async Task EachRequest_ToTheRealWorker_IsAnsweredWithItsErrorCode_OverRealPipes(string kind)
     {
         IpcMessage request = kind switch
         {
@@ -46,8 +46,9 @@ public sealed class BuiltinWorkerTests
 
         var outcome = await session.RunAsync(request, new RequestOptions { Timeout = TimeSpan.FromSeconds(30) }, null, TestContext.Current.CancellationToken);
 
-        Assert.Equal(ErrorCode.Format, outcome.Error);
-        Assert.Null(outcome.Reason); // the Worker spoke correctly; it just has no engine yet
+        // A Source token that is no file handle cannot be opened: E_IO. The other requests have no engine yet.
+        Assert.Equal(kind == "probe" ? ErrorCode.Io : ErrorCode.Format, outcome.Error);
+        Assert.Null(outcome.Reason); // the Worker spoke correctly
         Assert.Empty(log.Events);
         Assert.True(launcher.LastWorkerEnded);
     }

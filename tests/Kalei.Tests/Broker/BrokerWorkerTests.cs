@@ -15,7 +15,8 @@ namespace Kalei.Tests.Broker;
 /// inherited Output handle. Whatever the Worker does, no partial file and no entry is left, and a success leaves one file.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class BrokerWorkerTests(SandboxFixture sandbox) : IClassFixture<SandboxFixture>, IDisposable
+[Collection(SandboxTests.Name)]
+public sealed class BrokerWorkerTests(SandboxFixture sandbox) : IDisposable
 {
     private sealed class Catalog : IModuleCatalog
     {

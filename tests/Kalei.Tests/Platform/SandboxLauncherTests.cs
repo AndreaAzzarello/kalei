@@ -18,7 +18,8 @@ namespace Kalei.Tests.Platform;
 /// succeed: a block is only proved by something that works without the sandbox.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class SandboxLauncherTests(SandboxFixture sandbox) : IClassFixture<SandboxFixture>
+[Collection(SandboxTests.Name)]
+public sealed class SandboxLauncherTests(SandboxFixture sandbox)
 {
     private sealed class FakeCatalog : IModuleCatalog
     {
@@ -99,7 +100,9 @@ public sealed class SandboxLauncherTests(SandboxFixture sandbox) : IClassFixture
         var log = new BuiltinWorkerTests.NoLog();
         var session = new WorkerSession(launcher, new BuiltinWorkerTests.BuiltinCatalog(), log, WatchdogTimes.Default);
 
-        var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(30) }, null, TestContext.Current.CancellationToken);
+        // The canary has no engine yet (ticket 07c), so "not supported" proves the whole path with no file handle involved.
+        var outcome = await session.RunAsync(new CanaryMessage { LocalPort = 50000 }, new RequestOptions { Timeout = TimeSpan.FromSeconds(30) }, null,
+            TestContext.Current.CancellationToken);
 
         Assert.Empty(log.Events);
         Assert.Equal(ErrorCode.Format, outcome.Error);

@@ -86,7 +86,7 @@ public sealed class PublishedWorkerTests : IDisposable
 
         // Real session over real pipes against the shipped binary.
         var session = new WorkerSession(new ProcessLauncher(exe), new BuiltinWorkerTests.BuiltinCatalog(), new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
-        var outcome = await session.RunAsync(new ProbeMessage { Source = 4 }, new RequestOptions { Timeout = TimeSpan.FromSeconds(30) }, null,
+        var outcome = await session.RunAsync(new CanaryMessage { LocalPort = 50000 }, new RequestOptions { Timeout = TimeSpan.FromSeconds(30) }, null,
             TestContext.Current.CancellationToken);
         Assert.Equal(ErrorCode.Format, outcome.Error);
         Assert.Null(outcome.Reason);
