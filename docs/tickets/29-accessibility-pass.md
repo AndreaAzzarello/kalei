@@ -18,3 +18,4 @@ Everything works without a mouse and with a screen reader, in both themes and wi
 4. Windows "Reduce animations" and the "Colour transition" switch are honoured, the stricter winning.
 5. In a Windows high-contrast theme every state is checked against a checklist: focus visible, borders visible, text readable, no information carried by colour alone.
 6. With protanopia and deuteranopia simulated, the Category states remain distinguishable by name and icon.
+7. The window edge is never the only signal: the screen reader announces Done, Error and "N failed" (checked with Narrator), and the edge has at least 3:1 contrast against the background in both themes and in a high-contrast theme (measured).

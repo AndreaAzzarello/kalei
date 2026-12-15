@@ -18,3 +18,4 @@ The signature gesture: drag files over Kalei, a ring of target Formats opens at 
 4. Esc or moving away closes the Donut without effect.
 5. The same Format list stays reachable by keyboard and screen reader in the main window (ticket [10a](10a-main-window-file-card.md)).
 6. The source files are unchanged after a drop, which is reported as Copy; the overlay is correct on both monitors of the Windows 11 PC at 100%, 150% and 200% scaling.
+7. While files are dragged over the window the window edge shows the Category accent (`Other` until the Core's header sniff has decided the Format, never from the extension alone); W10 is measured again with the edge on: frame2 median and maximum 100 ms or less on the main reference machine.

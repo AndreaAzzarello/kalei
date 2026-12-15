@@ -18,6 +18,8 @@ Kalei is a small desktop app that converts files between formats on your own PC.
 
 Kalei is inspired by Filee (https://github.com/KnifeLemon/Filee, MIT), which pioneered converting files by dropping them on a radial menu at the cursor.
 
+Some UX ideas (window edge feedback, Space preview) were inspired by FLIP (https://github.com/thetinyfoundry/FLIP, GPL-3.0 as shown on its GitHub page). No code or assets were copied.
+
 ## Where to read more
 
 - [Product requirements](docs/PRD.md) and [glossary](GLOSSARY.md)
@@ -66,5 +68,7 @@ Kalei è una piccola app per convertire i file tra formati direttamente sul tuo 
 - **Prima Windows** (previsto): la 1.0 è per Windows 10 22H2 e Windows 11 (x64); Linux e macOS vengono dopo.
 
 Kalei si ispira a Filee (https://github.com/KnifeLemon/Filee, MIT), che ha aperto la strada alla conversione dei file trascinandoli su un menu radiale al cursore.
+
+Alcune idee di interfaccia (bordo della finestra come riscontro, anteprima con Spazio) sono ispirate a FLIP (https://github.com/thetinyfoundry/FLIP, GPL-3.0 secondo la sua pagina GitHub). Nessun codice né risorsa è stato copiato.
 
 Licenza: [MIT](LICENSE).

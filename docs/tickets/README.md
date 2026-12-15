@@ -1,6 +1,6 @@
 # Tickets for Kalei 1.0 (Windows)
 
-Local tickets, written as vertical slices (each one delivers something that can be run or checked end to end) from the [1.0 spec](../spec/1.0-windows.md). They are published as GitHub issues #1–#44 (the first number in each row is the file, the second the issue; the issue carries the same text with real issue numbers in "Blocked by"). The files stay as the source for the text. There are 49 tickets: 01–39 with a few split into a and b, 07c added after the sandbox spike, 03c (issue #56) after the reference-VM results and 03d (issue #58) after the W7 decision.
+Local tickets, written as vertical slices (each one delivers something that can be run or checked end to end) from the [1.0 spec](../spec/1.0-windows.md). They are published as GitHub issues #1–#44 (the first number in each row is the file, the second the issue; the issue carries the same text with real issue numbers in "Blocked by"). The files stay as the source for the text. There are 50 tickets: 01–39 (40 is the first 1.1 ticket, issue #68, not blocking 1.0) with a few split into a and b, 07c added after the sandbox spike, 03c (issue #56) after the reference-VM results and 03d (issue #58) after the W7 decision.
 
 **Words used here**: "owner" is the owner of the repository; "agent" is an AI coding agent; WIC is the Windows Imaging Component; AOT is ahead-of-time compilation; n.v. is "not verified" (see the [TRD](../TRD.md)); "Ticket 0" in the other documents means the [feasibility spike document](../ticket-0.md) and the spike tickets that carry out its proofs (01–04 for Windows, 35 Linux, 36 macOS, 34 global gesture). "Main reference machine" is the Hyper-V Windows 10 VM and "Windows 11 PC" is the owner's desktop PC ([reference machines](../ticket-0.md#reference-machines)).
 
@@ -80,6 +80,11 @@ Longest chain of dependencies: [03a](03a-build-spike.md) → [05](05-solution-sk
 | [34](34-global-gesture-spike.md) · [#41](https://github.com/AndreaAzzarello/kalei/issues/41) | Spike (1.2): global gesture, Sentinel, wheel, false triggers | 12b | L | S11 | needs-owner-hardware | – |
 | [35](35-linux-spike.md) · [#42](https://github.com/AndreaAzzarello/kalei/issues/42) | Spike: Linux sandbox, In-app Donut and packaging (L1–L4, L6) | – | L | S1, S5 | needs-owner-hardware | – |
 | [36](36-macos-spike.md) · [#43](https://github.com/AndreaAzzarello/kalei/issues/43) | Spike: macOS sandbox, Gatekeeper and In-app Donut (M1–M3, M5, M6) | – | L | S1, S5 | needs-owner-hardware | – |
+
+## After 1.0
+| # | Title | Blocked by | Size | Rules | Status | Manual check |
+|---|---|---|---|---|---|---|
+| [40](40-space-preview.md) · [#68](https://github.com/AndreaAzzarello/kalei/issues/68) | Space preview (1.1): larger view of the preview already held | 13, 14b | S | S2, S3 | ready-for-agent | – |
 
 ## Traceability: user story to tickets
 Every one of the 65 [user stories](../spec/1.0-windows.md#user-stories) is delivered by at least one ticket.

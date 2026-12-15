@@ -21,7 +21,7 @@ One window. The **Drop zone** is the centre of every state. Terms: see [GLOSSARY
 
 | # | State | User sees | User can |
 |---|---|---|---|
-| D1 | **Dragging over the window** | The Donut opens at the cursor with the target Formats for the files (source Format excluded; TXT keeps TXT, the only same-Format pair), the most common marked; the hub (centre of the ring) shows the Bloom in the Category accent. There is no back Face in 1.0 (at most 8 targets exist), so no flip hint. If the file list or Format is not yet known when the Donut opens, it shows an "analysing" state and fills in. | Move over a Slice (it takes the accent); move away or press Esc to close. |
+| D1 | **Dragging over the window** | The Donut opens at the cursor with the target Formats for the files (source Format excluded; TXT keeps TXT, the only same-Format pair), the most common marked; the hub (centre of the ring) shows the Bloom in the Category accent. There is no back Face in 1.0 (at most 8 targets exist), so no flip hint. If the file list or Format is not yet known when the Donut opens, it shows an "analysing" state and fills in. | Move over a Slice (it takes the accent); move away or press Esc to close. The window edge takes the Category accent (`Other` until the Format is known); see the [design brief](design-brief.md#window-edge). |
 | D2 | **Release on a Slice** | Donut closes; a small progress ring appears where it was, then the normal toast/Done state. No window needed. | Cancel from the ring or the toast. |
 | D3 | **Release outside the Slices** | Donut closes; normal "File dropped" state (2). | Continue as usual. |
 | D4 | *(reserved: disabled Slice, from 1.1, see below)* | – | – |
@@ -29,12 +29,16 @@ One window. The **Drop zone** is the centre of every state. Terms: see [GLOSSARY
 
 Keyboard and screen-reader users reach the same Format list in the main window (state 2) and, from 1.1, in the Explorer menu. When Kalei's "Colour transition" is off or Windows "Reduce animations" is on, colour changes are instant (the stricter setting wins). The Donut honours Windows "Reduce animations" and Kalei's "Colour transition" switch (the hub dot changes colour instantly when off).
 
+## Window edge
+The window edge ([design brief](design-brief.md#window-edge)) follows the states: accent while dragging (D1), accent with check and "Converted" in Done (state 7), error colour with icon and message in Error and in a Batch with failures ("N failed"). It is cleared by the next action.
+
 ## From 1.1: Optional modules and per-Category targets
 Not in 1.0. States added with the first Optional module ([PRD](PRD.md#release-order-the-single-source-for-version-numbers-other-documents-point-here)):
 - **Module missing**: card "Video needs the Video module (80 MB). Install?" with source and size; nothing downloaded yet. Install (consent), Install from file (.kmod), Cancel.
 - **Installing module**: progress, then "Hash verified". On hash mismatch: error, nothing installed.
 - **Disabled Slice (D4)**: a Slice whose Module is missing is shown disabled with the reason; releasing on it opens the Module-missing card, never a silent download.
 - **Batch with several Categories**: one target Format per Category.
+- **Space preview** (ticket [40](tickets/40-space-preview.md)): Space on the file card or a Batch row opens a larger view of the preview already received (never a new Worker); Space or Esc closes it and the focus returns to where it was.
 
 ## Transitions
 Empty → (drop) → File dropped (or Batch if several files/a folder) → (Convert) → Converting → Done | Error. Done and Error return to Empty via "Convert another"/dismiss.

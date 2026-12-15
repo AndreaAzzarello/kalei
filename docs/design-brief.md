@@ -9,7 +9,7 @@ Subject: a private, local file converter for non-technical people. Its one memor
 - **Donut**: ring of Slices, see below.
 
 ## Principles
-1. Neutral surfaces, one accent. The Category colour appears only on: the icon's centre dot, the Drop zone border, the primary button, the progress bar, the focus ring, and in the Donut the Slice under the cursor and the hub's dot.
+1. Neutral surfaces, one accent. The Category colour appears only on: the icon's centre dot, the Drop zone border, the primary button, the progress bar, the focus ring, the window edge (see below), and in the Donut the Slice under the cursor and the hub's dot.
 2. No gradients, glass, or shadows as decoration. Depth comes from one surface step (background → surface) and a 1 px border.
 3. Words are the interface: sentence case, active verbs, same name for an action through the whole flow ("Convert" → "Converted").
 4. Colour is never the only signal: the Category name and icon glyph are always shown.
@@ -73,6 +73,21 @@ The set must remain distinguishable for common colour-vision deficiencies; icon 
 └──────────────────────────────────────────┘
 ```
 Content is left-aligned except the Drop zone message (centred). After a drop, the Drop zone shrinks into a file card (name, real Format, size, preview) and the target row appears below. In a Batch the card becomes a list with one status per row and one target Format for the whole Batch (1.0).
+
+## Window edge
+A solid 2 px border drawn inside the client area (not the system frame: the DWM border-colour attribute exists only on Windows 11, and 1.0 also supports Windows 10 22H2). No glow, blur or shadow (principle 2).
+| State | Border | Always with |
+|---|---|---|
+| Dragging files over the window | Category accent; `Other` until the header sniff in the Core has decided the Format (S3: never from the extension alone) | Donut or drop-zone highlight |
+| Done | Category accent (not green: it would equal the Spreadsheet accent) | check icon and "Converted" |
+| Error | error colour (`#B3261E` light, `#FF8A80` dark) | error icon and message |
+| Batch with failures | error colour | "N failed" |
+- It changes instantly and never blinks or pulses, so it honours "Reduce animations" and the "Colour transition" switch by construction, and no flash rule applies.
+- It stays until the next action (a new drop, "Convert another", dismiss).
+- Contrast against `bg`: at least 3:1 (the accents are 5.1:1 or more, the error colours are checked with the token set).
+- Colour is never the only signal (principle 4): the screen reader announces the state as for the Done and Error messages.
+- With the Global Donut (1.2) the same signal may go on the screen edge, drawn by the overlay window; decided in ticket 34.
+- Inspiration: the idea of edge feedback comes from FLIP (see the README); nothing was copied.
 
 ## Donut
 - Ring of Slices; neutral Slices (surface colour + 1 px border), only the Slice under the cursor takes the Category accent; the hub (centre of the ring) shows the Bloom without container with its centre dot in the Category accent. Labels in Bricolage Grotesque.
