@@ -1,10 +1,23 @@
 using System.IO.Pipes;
+using Kalei.Core.Broker;
 using Kalei.Core.Ipc;
 using Kalei.FakeWorker;
 
 // Usage: Kalei.FakeWorker <behaviour> [extra arguments] <handle the Worker reads> <handle the Worker writes>. Test-only, never shipped.
 // "probe:<name>" runs a probe of Probes.cs; "AllocateForever" and "SpinAfterHandshake" are the resource misbehaviours that only make
 // sense in a real process (never run in-process: they would eat the memory or a core of the test run).
+// "broker-crash <source> <output folder> <journal folder>": a stand-in for a Kalei that dies in the middle of a Conversion (ticket 08).
+// It opens the files like the Broker does, writes some bytes, says "ready" and waits to be killed.
+if (args is ["broker-crash", var crashSource, var crashFolder, var crashJournal])
+{
+    var job = new FileBroker(new ConversionJournal(crashJournal)).Open(crashSource, crashFolder, "png", "webp");
+    RandomAccess.Write(job.Output, new byte[1000], 0);
+    Console.Out.WriteLine("ready");
+    Console.Out.Flush();
+    Thread.Sleep(Timeout.Infinite);
+    return 0;
+}
+
 if (args.Length < 3)
 {
     return 2;
@@ -19,6 +32,10 @@ try
     if (behaviour.StartsWith("probe:", StringComparison.Ordinal))
     {
         await Probes.RunAsync(behaviour["probe:".Length..], extra, toCore);
+    }
+    else if (behaviour.StartsWith("write:", StringComparison.Ordinal))
+    {
+        await WriteBehaviours.RunAsync(behaviour["write:".Length..], fromCore, toCore);
     }
     else if (behaviour is "AllocateForever" or "SpinAfterHandshake")
     {
