@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using System.Text.Json;
 using Kalei.Core.Broker;
 using Kalei.Core.Conversions;
 using Kalei.Tests.Ipc;
@@ -113,6 +114,13 @@ internal sealed class ImageTestKit(SandboxFixture sandbox, TempFolder root)
     {
         Directory.CreateDirectory(OutputFolder);
         return await Runner(limits).ConvertAsync(source, OutputFolder, to, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>A Conversion with Options, written as plain values: <c>("quality", 50)</c>, <c>("lossless", true)</c>, <c>("tiffCompression", "lzw")</c>.</summary>
+    public async Task<ConversionResult> ConvertAsync(string source, string to, params (string Key, object Value)[] options)
+    {
+        Directory.CreateDirectory(OutputFolder);
+        return await Runner().ConvertAsync(source, OutputFolder, to, options.ToDictionary(o => o.Key, o => JsonSerializer.SerializeToElement(o.Value)), TestContext.Current.CancellationToken);
     }
 
     /// <summary>Nothing but the files the test expects is left: no partial Output file and no journal entry.</summary>

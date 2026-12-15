@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Kalei.Core.Broker;
 using Kalei.Core.Detection;
 using Kalei.Core.Ipc;
@@ -41,7 +42,11 @@ public sealed record ConversionResult
 /// </summary>
 public sealed class ConversionRunner(ISandboxLauncher launcher, ModuleCatalog catalog, IKaleiLog log, ConversionJournal journal, ConversionLimits limits)
 {
-    public async Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, CancellationToken cancellationToken)
+    public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, CancellationToken cancellationToken) =>
+        ConvertAsync(sourcePath, outputFolder, targetFormat, new Dictionary<string, JsonElement>(), cancellationToken);
+
+    /// <param name="options">The values the user set for this pair; a value out of range ends with <c>E_UNSUPPORTED_OPTION</c> before any file is opened. Defaults are the Worker's business.</param>
+    public async Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IReadOnlyDictionary<string, JsonElement> options, CancellationToken cancellationToken)
     {
         DetectionResult detected;
         long length;
@@ -54,9 +59,14 @@ public sealed class ConversionRunner(ISandboxLauncher launcher, ModuleCatalog ca
             return new ConversionResult { Error = ErrorCode.Io };
         }
 
-        if (detected.Format is not { } from || catalog.ModuleFor(from, targetFormat) is null)
+        if (detected.Format is not { } from || catalog.ModuleFor(from, targetFormat) is not { } module)
         {
             return new ConversionResult { Error = ErrorCode.Format };
+        }
+
+        if (OptionValidator.Resolve(module, from, targetFormat, options) is null)
+        {
+            return new ConversionResult { Error = ErrorCode.UnsupportedOption };
         }
 
         if (length > Math.Min(limits.MaxImageBytes, ConversionLimits.HardMaxImageBytes))
@@ -83,7 +93,7 @@ public sealed class ConversionRunner(ISandboxLauncher launcher, ModuleCatalog ca
                 To = targetFormat,
                 Source = (int)job.Source.DangerousGetHandle(),
                 Output = (int)job.Output.DangerousGetHandle(),
-                Options = [],
+                Options = new Dictionary<string, JsonElement>(options),
                 Limits = new ConvertLimits
                 {
                     Pixels = Math.Min(limits.MaxPixels, ConversionLimits.HardMaxPixels),

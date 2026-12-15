@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, step 2: Options in the manifest, one validator for Core and Worker
+- `module.json` (images): `quality`, `lossless`, `pngCompression`, `tiffCompression`, `maxSize` (no `default`), `stripMetadata`, assigned per target Format.
+- New `OptionValidator.Resolve` (Core): key belongs to the pair, type, range, enum value, pattern with a timeout; fills the manifest defaults, leaves out an Option with no default. `ConversionRunner` takes the values and refuses with `E_UNSUPPORTED_OPTION` before any file is opened; `EngineRegistry` checks again and hands the engine the defaults.
+- Tests: loader accepts an Option with no `default` for every type; validator (range edges, wrong types, key outside the pair); Worker refuses and never calls the engine; Core refuses with nothing left behind. The engine ignores the values until step 3.
+
 ## 2026-12-15 — Ticket 09b, step 1: owner decisions written in the documents
 - Metadata is a **whitelist**: by default only the EXIF dates and the ICC profile stay (the ticket said "GPS out, the rest kept"; a blacklist cannot promise that GPS never leaves, it also lives in XMP, maker notes, the IFD1 thumbnail and PNG raw-profile text). "Strip all metadata" converts to sRGB through the profile, then drops it. Orientation is applied to the pixels and the tag reset (grill Q14).
 - `maxSize` has no `default` (no nulls in the spec): an omitted Option means no resizing. Rotation of an image at the pixel limit ends with `E_MEM` or `E_PIXELS`, never a crash or `E_CORRUPT`; the peak memory goes to ticket-0.

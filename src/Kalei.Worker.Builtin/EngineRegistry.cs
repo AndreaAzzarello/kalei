@@ -49,9 +49,16 @@ internal sealed class EngineRegistry : IRequestHandler
 
     public Task<IpcMessage> HandleAsync(IpcMessage request, CancellationToken cancellationToken)
     {
+        if (request is ConvertMessage convert && _catalog.ModuleFor(convert.From, convert.To) is { } owner)
+        {
+            // The Core checked these values too; the Worker trusts nothing it is sent. The engine gets the manifest defaults filled in.
+            return OptionValidator.Resolve(owner, convert.From, convert.To, convert.Options) is { } resolved
+                ? _engines[owner.Id].HandleAsync(convert with { Options = resolved }, cancellationToken)
+                : Task.FromResult<IpcMessage>(new ErrorMessage { Code = ErrorCode.UnsupportedOption });
+        }
+
         var module = request switch
         {
-            ConvertMessage c => _catalog.ModuleFor(c.From, c.To),
             ProbeMessage { Candidate: { } candidate } => _catalog.Manifests.FirstOrDefault(m => m.Formats.ContainsKey(candidate)),
             ProbeMessage => _catalog.Manifests.Count == 1 ? _catalog.Manifests[0] : null,
             PreviewMessage => _catalog.Manifests.FirstOrDefault(m => m.Formats.Values.Any(f => f.Category == "image")), // a Preview is a picture

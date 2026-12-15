@@ -24,13 +24,15 @@ public sealed class ManifestLoaderTests
           ],
           "options": {
             "quality": { "type": "int", "min": 1, "max": 100, "default": 82, "control": "slider", "label": "option.quality" },
-            "maxSize": { "type": "int", "min": 16, "max": 16384, "default": null, "control": "number", "label": "option.maxSize" },
+            "maxSize": { "type": "int", "min": 16, "max": 16384, "control": "number", "label": "option.maxSize" },
             "strip":   { "type": "bool", "default": false, "control": "toggle", "label": "option.strip" },
             "mode":    { "type": "enum", "values": [ { "value": "a", "label": "option.mode.a" }, { "value": "b", "label": "option.mode.b" } ], "default": "a", "control": "dropdown", "label": "option.mode" },
             "label":   { "type": "string", "pattern": "^[a-z]{0,8}$", "maxLength": 8, "default": null, "control": "text", "label": "option.label" }
           }
         }
         """;
+
+    private static readonly string[] s_withoutDefault = ["strip", "mode", "label", "maxSize"];
 
     private static ModuleManifest Load(string json) => ModuleManifestLoader.Parse(Encoding.UTF8.GetBytes(json));
 
@@ -53,7 +55,22 @@ public sealed class ManifestLoaderTests
         Assert.False(m.Formats["gif"].Write);
         Assert.Equal(["gif→png", "png→png"], m.Pairs.Select(p => $"{p.From}→{p.To}"));
         Assert.Equal(5, m.Options.Count);
-        Assert.Null(m.Options["maxSize"].Default); // "not set"
+        Assert.Null(m.Options["maxSize"].Default); // no "default" member: "not set"
+        Assert.Null(m.Options["label"].Default); // "default": null is "not set" too
+    }
+
+    [Fact]
+    public void An_Option_with_no_default_is_accepted_for_every_type()
+    {
+        var m = Load(Edit(o =>
+        {
+            var options = o["options"]!.AsObject();
+            options["strip"]!.AsObject().Remove("default");
+            options["mode"]!.AsObject().Remove("default");
+            options["label"]!.AsObject().Remove("default");
+        }));
+
+        Assert.All(s_withoutDefault, key => Assert.Null(m.Options[key].Default));
     }
 
     [Fact]

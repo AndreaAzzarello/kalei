@@ -34,83 +34,207 @@
     {
       "from": "png",
       "to": "jpg",
-      "options": []
+      "options": [
+        "quality",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "png",
       "to": "webp",
-      "options": []
+      "options": [
+        "quality",
+        "lossless",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "png",
       "to": "tiff",
-      "options": []
+      "options": [
+        "tiffCompression",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "jpg",
       "to": "png",
-      "options": []
+      "options": [
+        "pngCompression",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "jpg",
       "to": "webp",
-      "options": []
+      "options": [
+        "quality",
+        "lossless",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "jpg",
       "to": "tiff",
-      "options": []
+      "options": [
+        "tiffCompression",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "webp",
       "to": "png",
-      "options": []
+      "options": [
+        "pngCompression",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "webp",
       "to": "jpg",
-      "options": []
+      "options": [
+        "quality",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "webp",
       "to": "tiff",
-      "options": []
+      "options": [
+        "tiffCompression",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "tiff",
       "to": "png",
-      "options": []
+      "options": [
+        "pngCompression",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "tiff",
       "to": "jpg",
-      "options": []
+      "options": [
+        "quality",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "tiff",
       "to": "webp",
-      "options": []
+      "options": [
+        "quality",
+        "lossless",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "gif",
       "to": "png",
-      "options": []
+      "options": [
+        "pngCompression",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "gif",
       "to": "jpg",
-      "options": []
+      "options": [
+        "quality",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "gif",
       "to": "webp",
-      "options": []
+      "options": [
+        "quality",
+        "lossless",
+        "maxSize",
+        "stripMetadata"
+      ]
     },
     {
       "from": "gif",
       "to": "tiff",
-      "options": []
+      "options": [
+        "tiffCompression",
+        "maxSize",
+        "stripMetadata"
+      ]
     }
   ],
-  "options": {}
+  "options": {
+    "quality": {
+      "type": "int",
+      "min": 1,
+      "max": 100,
+      "default": 82,
+      "control": "slider",
+      "label": "option.quality"
+    },
+    "lossless": {
+      "type": "bool",
+      "default": false,
+      "control": "toggle",
+      "label": "option.lossless"
+    },
+    "pngCompression": {
+      "type": "int",
+      "min": 0,
+      "max": 9,
+      "default": 6,
+      "control": "slider",
+      "label": "option.pngCompression"
+    },
+    "tiffCompression": {
+      "type": "enum",
+      "values": [
+        {
+          "value": "none",
+          "label": "option.tiffCompression.none"
+        },
+        {
+          "value": "lzw",
+          "label": "option.tiffCompression.lzw"
+        },
+        {
+          "value": "deflate",
+          "label": "option.tiffCompression.deflate"
+        }
+      ],
+      "default": "deflate",
+      "control": "dropdown",
+      "label": "option.tiffCompression"
+    },
+    "maxSize": {
+      "type": "int",
+      "min": 16,
+      "max": 16384,
+      "control": "number",
+      "label": "option.maxSize"
+    },
+    "stripMetadata": {
+      "type": "bool",
+      "default": false,
+      "control": "toggle",
+      "label": "option.stripMetadata"
+    }
+  }
 }
