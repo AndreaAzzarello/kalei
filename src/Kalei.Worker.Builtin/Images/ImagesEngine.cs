@@ -68,11 +68,12 @@ internal sealed class ImagesEngine : IRequestHandler
             return new ErrorMessage { Code = ErrorCode.Pixels }; // a ProbeResult cannot say more than 1,000,000 (IPC v1)
         }
 
+        var turned = Orientation(image) >= 5; // what the user sees is upright, so a picture stored on its side reports it that way
         return new ProbeResultMessage
         {
             Format = format,
             Confidence = Confidence.Likely,
-            Properties = new ProbeProperties { Width = image.Width, Height = image.Height, Frames = Pages(image), HasAlpha = image.HasAlpha() },
+            Properties = new ProbeProperties { Width = turned ? image.Height : image.Width, Height = turned ? image.Width : image.Height, Frames = Pages(image), HasAlpha = image.HasAlpha() },
         };
     }
 
@@ -132,9 +133,15 @@ internal sealed class ImagesEngine : IRequestHandler
             return new ErrorMessage { Code = ErrorCode.Pixels };
         }
 
+        // The orientation tag is turned into pixels (decision Q14), so the Output is upright even where the Format ignores EXIF. A turn needs
+        // random access to the rows: the picture is held in memory (never a temporary file, S7), and what does not fit ends with E_MEM.
+        using var held = Orientation(image) > 1 ? image.CopyMemory() : null;
+        using var upright = held?.Autorot();
+        var oriented = upright ?? image;
+
         // The side limit of the target Format is about what is written, so it is checked on the picture after "maxSize".
-        using var scaled = ScaledDown(image, Int(request, "maxSize"));
-        var picture = scaled ?? image;
+        using var scaled = ScaledDown(oriented, Int(request, "maxSize"));
+        var picture = scaled ?? oriented;
         if (s_maxSide.TryGetValue(request.To, out var maxSide) && Math.Max(picture.Width, picture.Height) > maxSide)
         {
             return new ErrorMessage { Code = ErrorCode.Pixels };
@@ -197,6 +204,9 @@ internal sealed class ImagesEngine : IRequestHandler
     /// <summary>The Format libvips actually decoded the file as, or null for a loader that is not one of ours.</summary>
     private static string? FormatOf(Image image) =>
         image.Get("vips-loader") is string loader && LibVipsSetup.LoaderFormats.TryGetValue(loader, out var format) ? format : null;
+
+    /// <summary>The EXIF orientation, 1 to 8 (1 when there is none or it is not a valid value).</summary>
+    private static int Orientation(Image image) => image.Contains("orientation") && image.Get("orientation") is int value and >= 1 and <= 8 ? value : 1;
 
     private static int Pages(Image image) => image.Contains("n-pages") ? Math.Max(1, (int)image.Get("n-pages")) : 1;
 

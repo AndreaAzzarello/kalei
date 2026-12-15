@@ -140,4 +140,24 @@ public sealed class ProbePreviewTests : IDisposable
         Assert.Equal(ErrorCode.Corrupt, outcome.Error);
         Assert.Null(outcome.Reason);
     }
+
+    [Fact]
+    public async Task A_picture_stored_on_its_side_is_probed_and_previewed_upright_like_its_Output()
+    {
+        var marker = PngEncoder.Write(_root.Combine("marker.png"), 48, 32, (x, y) => x < 24 && y < 16 ? ((byte)255, (byte)0, (byte)0, (byte)255) : ((byte)0, (byte)0, (byte)255, (byte)255)); // red top left
+        var jpeg = ExifSamples.SpliceIntoJpeg(_kit.As(marker, "jpg"), _root.Combine("turned.jpg"), new ExifSpec(false, 6)); // 90 degrees clockwise
+
+        var probe = Assert.IsType<ProbeResultMessage>((await ProbeAsync(jpeg, "jpg")).Answer);
+        var preview = await PreviewAsync(jpeg, 512);
+        var converted = await _kit.ConvertAsync(jpeg, "png");
+
+        Assert.Equal((32, 48), (probe.Properties.Width, probe.Properties.Height));
+        var header = Assert.IsType<PreviewDataMessage>(preview.Answer);
+        Assert.Equal((32, 48), (header.Width, header.Height));
+        var (_, _, red, _) = new DecodedImage(header.Width, header.Height, preview.Pixels!).At(31, 0);
+        Assert.True(red > 200, $"the red corner should be top right in the Preview, R{red}");
+        var output = IndependentDecoder.Decode(converted.OutputPath!, "png");
+        Assert.Equal((32, 48), (output.Width, output.Height));
+        Assert.True(output.At(31, 0).R > 200);
+    }
 }

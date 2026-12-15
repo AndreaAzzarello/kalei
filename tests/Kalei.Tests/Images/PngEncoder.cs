@@ -76,7 +76,7 @@ internal static class PngEncoder
         }
     }
 
-    private static void WriteChunk(Stream file, string type, byte[] body)
+    internal static void WriteChunk(Stream file, string type, byte[] body)
     {
         var length = new byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(length, (uint)body.Length);

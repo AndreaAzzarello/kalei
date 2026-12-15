@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, step 4: orientation applied to the pixels
+- A Source with EXIF orientation 2 to 8 is held in memory (`CopyMemory`, never a temporary file) and turned with `Autorot`; the tag is gone from the result. Probe now reports the upright size (a picture stored on its side said 32 x 48 as 48 x 32), so Probe, Preview and Output agree.
+- Tests with hand-built EXIF (no libvips involved in the metadata): all eight orientations in both byte orders, every target Format, PNG `eXIf`, JPEG Output without an orientation tag, Probe/Preview/Output coherence.
+- Limit case (owner correction): a rotated 250 MP JPEG ends in success or `E_MEM`, never `E_CORRUPT` or a crash; with a 400 MB cap it is always `E_MEM`; 252.8 MP is `E_PIXELS` before anything is held. No file is written by the Worker. Peak memory measured by bisecting the Worker cap (15,811 x 15,811, RGB): PNG and TIFF Output need 800 to 896 MB; WebP Output between 1,984 and 2,048 MB, that is, at the 2 GB default it passes by less than 64 MB. The figures go to ticket-0 with the documents step.
+
 ## 2026-12-15 — Ticket 09b, step 3: the engine honours the Options
 - `quality` (JPG, WebP), `lossless` (WebP), `pngCompression`, `tiffCompression` (none, lzw, deflate) and `maxSize` (longer side, scaled down only) are read from the resolved values; the hard-coded quality 82 is gone (the default now comes from the manifest). No value is read from a manifest by the Worker beyond its own defaults.
 - The side limit of the target Format (WebP 16,383, JPEG 65,500) is checked on the picture after `maxSize`: a 20,000 px wide PNG with `maxSize` 4000 converts to WebP, without it ends with `E_PIXELS`. The pixel limit stays on the Source.
