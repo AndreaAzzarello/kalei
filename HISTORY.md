@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, step 8: documents
+- conversion-matrix: the whitelist, the TIFF limit on dates, orientation and Probe/Preview, the memory of a turned picture, the Options with their ranges. ticket-0: peak memory of a turned 250 MP picture (PNG and TIFF 800 to 896 MB, WebP 1,984 to 2,048 MB) and the libvips metadata measurements. ipc-spec: Probe reports the upright size.
+- **For the owner:** a turned 250 MP picture to WebP passes at the 2 GB default by less than 64 MB and can end with `E_MEM` on another PC. Options: accept it, raise the default Worker memory, or document it. No limit was changed.
+
 ## 2026-12-15 — Ticket 09b, step 7: transparency to JPG for 16-bit and grey pictures
 - Checked, not assumed: a 16-bit RGBA PNG (transparent, opaque, half transparent) and a grey+alpha PNG converted to JPG land on white, with the opaque and half-transparent values right. libvips scales the white and the alpha range to the format by itself, so no code changed (a first attempt to pass 65,535 explicitly changed nothing under a mutation check and was removed); the six tests stay as regression tests.
 

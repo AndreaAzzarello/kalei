@@ -87,7 +87,7 @@ Core reply (only `protocol`, the version it will use):
 {"type":"Probe","source":412,"candidate":"png"}
 {"type":"ProbeResult","format":"png","confidence":"certain","properties":{"width":4096,"height":3072,"frames":1,"hasAlpha":true}}
 ```
-Core checks: pixels (`width × height`) against the Limits table (`E_PIXELS`) before anything else uses the numbers.
+Core checks: pixels (`width × height`) against the Limits table (`E_PIXELS`) before anything else uses the numbers. For an image the size is the upright one: a picture stored on its side by an EXIF orientation of 5 to 8 reports width and height swapped (ticket 09b).
 
 ### `Preview` (Core→Worker) and `PreviewData` (Worker→Core)
 | `Preview` field | Type | Rule |
