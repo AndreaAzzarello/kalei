@@ -43,8 +43,8 @@ public sealed class BuiltinWorkerTests
 
         var outcome = await session.RunAsync(request, new RequestOptions { Timeout = TimeSpan.FromSeconds(30) }, null, TestContext.Current.CancellationToken);
 
-        // A Source token that is no file handle cannot be opened: E_IO. The other requests have no engine yet.
-        Assert.Equal(kind == "probe" ? ErrorCode.Io : ErrorCode.Format, outcome.Error);
+        // A Source token that is no file handle cannot be opened: E_IO. A Preview and a Canary have no engine yet.
+        Assert.Equal(kind is "probe" or "convert" ? ErrorCode.Io : ErrorCode.Format, outcome.Error);
         Assert.Null(outcome.Reason); // the Worker spoke correctly
         Assert.Empty(log.Events);
         Assert.True(launcher.LastWorkerEnded);

@@ -108,5 +108,35 @@ public sealed class PublishedWorkerTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(AppContext.BaseDirectory, "worker-hello-latency.txt"), report, TestContext.Current.CancellationToken);
 
         Assert.True(times[^1] < WatchdogTimes.Default.Hello.TotalMilliseconds, $"slowest Hello {times[^1]:F0} ms against a 15000 ms timeout");
+
+        await ConvertWithTheTrimmedWorkerInTheSandboxAsync(exe);
+    }
+
+    /// <summary>
+    /// Trimming can break reflection without a warning, so the shipped binary itself converts: PNG to WebP through the Core API in the real
+    /// sandbox, read back by Skia. The sandbox set-up is the one of the shipped Worker folder, with a profile of the test's own.
+    /// </summary>
+    private static async Task ConvertWithTheTrimmedWorkerInTheSandboxAsync(string exe)
+    {
+        var setup = new Kalei.Platform.Windows.Sandbox.SandboxSetup("Kalei.Test." + Guid.NewGuid().ToString("N")[..12], Path.GetDirectoryName(exe)!);
+        using var work = new Kalei.Tests.Platform.TempFolder();
+        try
+        {
+            Assert.Equal(Kalei.Platform.Windows.Sandbox.SandboxSetupStatus.Ready, setup.Prepare());
+            Directory.CreateDirectory(work.Combine("out"));
+            var runner = new Kalei.Core.Conversions.ConversionRunner(new Kalei.Platform.Windows.Sandbox.WindowsSandboxLauncher(setup, exe, []),
+                Kalei.Core.Modules.ModuleCatalog.LoadFolder(Path.Combine(Path.GetDirectoryName(exe)!, "modules")), new BuiltinWorkerTests.NoLog(),
+                new Kalei.Core.Broker.ConversionJournal(work.Combine("data", "journal")), new Kalei.Core.Conversions.ConversionLimits());
+
+            var result = await runner.ConvertAsync(Images.ImageTestKit.Sample("png"), work.Combine("out"), "webp", TestContext.Current.CancellationToken);
+
+            Assert.True(result.Succeeded, result.Error?.ToString());
+            var decoded = Images.IndependentDecoder.Decode(result.OutputPath!, "webp");
+            Assert.Equal((2, 2), (decoded.Width, decoded.Height));
+        }
+        finally
+        {
+            setup.Remove();
+        }
     }
 }

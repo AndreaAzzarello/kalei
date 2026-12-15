@@ -86,7 +86,7 @@ public sealed class EngineRegistryTests : IDisposable
     {
         var (outcome, _) = await RunAgainstDiskManifestAsync("images", "1.0.0");
 
-        Assert.Equal(ErrorCode.Format, outcome.Error); // the request was served (a Convert with no handle: the engine says "not supported")
+        Assert.Equal(ErrorCode.Io, outcome.Error); // the request was served: the engine ran and found no file behind the handle
         Assert.Null(outcome.Reason);
     }
 
