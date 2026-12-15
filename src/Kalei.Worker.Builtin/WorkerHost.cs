@@ -59,7 +59,16 @@ internal sealed class WorkerHost(Stream fromCore, Stream toCore, IRequestHandler
             return await next.ConfigureAwait(false) is { Message: CancelMessage } ? Done : ProtocolError;
         }
 
-        await FrameWriter.WriteAsync(toCore, await work.ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        var answer = await work.ConfigureAwait(false);
+        if (answer is PreviewPixels preview)
+        {
+            await FrameWriter.WritePreviewDataAsync(toCore, preview.Width, preview.Height, preview.Bgra, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await FrameWriter.WriteAsync(toCore, answer, cancellationToken).ConfigureAwait(false);
+        }
+
         return Done;
     }
 

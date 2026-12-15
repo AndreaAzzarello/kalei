@@ -11,6 +11,9 @@ internal sealed class ImagesEngine : IRequestHandler
     /// <summary>The quality of JPG and WebP until the Options arrive (ticket 09b): the default of docs/module-manifest.md.</summary>
     private const int DefaultQuality = 82;
 
+    /// <summary>The largest width or height a ProbeResult may carry (IPC v1).</summary>
+    private const int MaxProbeSide = 1_000_000;
+
     /// <summary>
     /// WebP cannot hold a side above 16,383 px. A JPEG file may hold 65,535, but libjpeg (the one inside libvips) refuses above 65,500
     /// (JPEG_MAX_DIMENSION, measured: 65,535 failed in the save). Checked before anything is written.
@@ -20,6 +23,7 @@ internal sealed class ImagesEngine : IRequestHandler
     public Task<IpcMessage> HandleAsync(IpcMessage request, CancellationToken cancellationToken) => request switch
     {
         ProbeMessage probe => Task.Run(() => Guarded(() => Probe(probe)), CancellationToken.None),
+        PreviewMessage preview => Task.Run(() => Guarded(() => Preview(preview)), CancellationToken.None),
         ConvertMessage convert => Task.Run(() => Guarded(() => Convert(convert)), CancellationToken.None),
         _ => Task.FromResult<IpcMessage>(new ErrorMessage { Code = ErrorCode.Format }),
     };
@@ -62,12 +66,48 @@ internal sealed class ImagesEngine : IRequestHandler
             return new ErrorMessage { Code = ErrorCode.Format };
         }
 
+        if (image.Width > MaxProbeSide || image.Height > MaxProbeSide)
+        {
+            return new ErrorMessage { Code = ErrorCode.Pixels }; // a ProbeResult cannot say more than 1,000,000 (IPC v1)
+        }
+
         return new ProbeResultMessage
         {
             Format = format,
             Confidence = Confidence.Likely,
             Properties = new ProbeProperties { Width = image.Width, Height = image.Height, Frames = Pages(image), HasAlpha = image.HasAlpha() },
         };
+    }
+
+    /// <summary>
+    /// A small picture of the first page, as raw BGRA (not premultiplied). A Preview has no <c>limits</c> in the protocol, so the pixel
+    /// check is the hard maximum compiled into the Worker (S8: never a number from a manifest). The decode is bounded: libvips shrinks
+    /// while it loads (JPEG, WebP, TIFF), reads sequentially, and the result is at most 512 x 512.
+    /// </summary>
+    private static IpcMessage Preview(PreviewMessage request)
+    {
+        LibVipsSetup.EnsureSecure();
+        using var stream = OpenHandle(request.Source, FileAccess.Read);
+        using (var header = Image.NewFromStream(stream, access: Enums.Access.Sequential, failOn: Enums.FailOn.Truncated))
+        {
+            if (FormatOf(header) is null)
+            {
+                return new ErrorMessage { Code = ErrorCode.Format };
+            }
+
+            if ((long)header.Width * header.Height > ConversionLimits.HardMaxPixels)
+            {
+                return new ErrorMessage { Code = ErrorCode.Pixels };
+            }
+        }
+
+        stream.Seek(0, SeekOrigin.Begin);
+        using var thumbnail = Image.ThumbnailStream(stream, request.MaxSize, height: request.MaxSize, size: Enums.Size.Down, failOn: Enums.FailOn.Truncated);
+        using var srgb = thumbnail.Interpretation == Enums.Interpretation.Srgb ? thumbnail.Copy() : thumbnail.Colourspace(Enums.Interpretation.Srgb);
+        using var eightBits = srgb.Format == Enums.BandFormat.Uchar ? srgb.Copy() : srgb.Cast(Enums.BandFormat.Uchar);
+        using var rgba = eightBits.HasAlpha() ? eightBits.Copy() : eightBits.Bandjoin(255);
+        using var bgra = rgba.ExtractBand(2).Bandjoin(rgba.ExtractBand(1), rgba.ExtractBand(0), rgba.ExtractBand(3));
+        return new PreviewPixels(bgra.Width, bgra.Height, bgra.WriteToMemory<byte>());
     }
 
     private static IpcMessage Convert(ConvertMessage request)
