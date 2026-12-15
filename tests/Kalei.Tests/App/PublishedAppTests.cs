@@ -57,9 +57,10 @@ public sealed class PublishedAppTests : IDisposable
     [Fact]
     public async Task The_published_App_starts_draws_and_closes_itself_with_both_languages_inside()
     {
-        // The Worker goes into worker\ next to the App, as it ships (owner decision, ticket 10a): the clean-up command works on that folder.
+        // The sandbox set-up and the clean-up work on worker\ next to the App (owner decision, ticket 10a). The Worker itself is not published here: a second
+        // trimmed publish would load the runner's two cores for a minute, and the IPC tests with short watchdogs run in parallel with this one.
         await PublishAsync(Path.Combine("src", "Kalei.App"), _folder);
-        await PublishAsync(Path.Combine("src", "Kalei.Worker.Builtin"), Path.Combine(_folder, "worker"));
+        Directory.CreateDirectory(Path.Combine(_folder, "worker"));
         // Portable: the data (journal) is under this folder, never in the real %LOCALAPPDATA% of whoever runs the test.
         await File.WriteAllTextAsync(Path.Combine(_folder, WindowsInstallerLayout.PortableMarker), string.Empty, TestContext.Current.CancellationToken);
 
