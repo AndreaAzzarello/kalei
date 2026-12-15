@@ -67,15 +67,21 @@ public sealed class SessionTests
     [MemberData(nameof(Both))]
     public async Task Convert_Normal_ReturnsTheResultAndReportsProgress(Transport transport)
     {
-        var seen = new List<ProgressMessage>();
-        var (outcome, _, launcher) = await RunAsync(transport, "Normal", FrameTests.ConvertSample(), progress: new Progress<ProgressMessage>(seen.Add));
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<ProgressMessage>();
+        var (outcome, _, launcher) = await RunAsync(transport, "Normal", FrameTests.ConvertSample(), progress: new Progress<ProgressMessage>(seen.Enqueue));
 
         Assert.True(outcome.Succeeded);
         var result = Assert.IsType<ResultMessage>(outcome.Answer);
         Assert.Equal(10, result.OutputBytes);
         Assert.Equal([Notice.FirstFrameOnly], result.Warnings);
-        await Task.Delay(50, TestContext.Current.CancellationToken); // Progress<T> posts to the thread pool
-        Assert.Contains(seen, p => p.Fraction == 0.5);
+        // Progress<T> posts to the thread pool: wait for the event, with a generous bound, never for a fixed time.
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (!seen.ToArray().Any(p => p.Fraction == 0.5) && !bound.IsCancellationRequested)
+        {
+            await Task.Yield();
+        }
+
+        Assert.Contains(seen.ToArray(), p => p.Fraction == 0.5);
         Assert.True(launcher.LastWorkerEnded);
     }
 

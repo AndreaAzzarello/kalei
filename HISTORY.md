@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Two more timing-dependent tests made event-based
+- CI of the documents-only PR failed on two tests that assert time: `SessionTests.Convert_Normal_ReturnsTheResultAndReportsProgress` (a fixed 50 ms wait for `Progress<T>`) and `WorkerHostTests.SlowRequest_SendsPureHeartbeatsAtASteadyPace` (gap between two reads under 50 ms: a stalled reader finds frames queued and reads them together). The first now waits for the event (30 s bound), the second asserts that four heartbeats take at least 250 ms from the request (a frame cannot be read before it is written), not the gap between reads.
+
 ## 2026-12-15 — Ticket 09a: ReadyToRun Worker confirmed on the VM, kit label fixed
 - VM (Windows 10 22H2), kit `E:\KaleiVM-09a-r2r`: 20 of 20 proofs pass; cold Hello after `Start` median 336.2 ms (330 to 386.5) against 720 ms of the 07b Worker; first start after the copy 589.8 ms; nothing above 2.5 s. Recorded in ticket-0 and ADR 0001.
 - Kit: the report said "non ReadyToRun" whatever was published. It now reads the PE header of the published Worker (`Test-ReadyToRun` in `lib/common.ps1`) and prints ReadyToRun, non ReadyToRun or "non determinabile"; checked on a ReadyToRun and a plain publish.
