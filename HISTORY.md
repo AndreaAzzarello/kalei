@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 09b, owner decisions after review
+- **Memory of a turned picture: accepted and documented.** Written in the Limits section of architecture.md and in ticket-0; ticket 25 gets criterion 7 (the `E_MEM` message says the picture is too large for the memory available and suggests `maxSize`). The default Worker memory is not raised.
+- **Date pattern** uses `[0-9]`, not `\d`: Arabic-Indic and full-width digits are now refused (test `ImageMetadataTests`, red before the fix).
+
 ## 2026-12-15 — Ticket 09b, closing checks
 - **`maxSize` and transparency (fixed):** the resize averaged colour with the transparent neighbours, so a half-transparent edge came out dark (red at half alpha read R128, not R255). The resize now runs premultiplied when the picture has alpha (`Premultiply`, `Resize`, `Unpremultiply`); new test with stripes of opaque red and transparent black.
 - **CMYK with its own profile:** a CMYK JPEG that carries a CMYK profile converts to PNG and WebP with no CMYK profile left on the RGB pixels (profile absent or RGB) and the right colour; test added. The earlier CMYK test had no profile and proved less than it seemed.

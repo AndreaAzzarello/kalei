@@ -16,8 +16,8 @@ internal static partial class ImageMetadata
     private const string Original = "exif-ifd2-DateTimeOriginal";
     private const string Digitized = "exif-ifd2-DateTimeDigitized";
 
-    /// <summary>EXIF date format, exactly 19 characters.</summary>
-    [GeneratedRegex(@"^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    /// <summary>EXIF date format, exactly 19 characters, ASCII digits only (<c>\d</c> would accept other scripts).</summary>
+    [GeneratedRegex(@"^[0-9]{4}:[0-9]{2}:[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
     private static partial Regex DateFormat();
 
     /// <summary>
