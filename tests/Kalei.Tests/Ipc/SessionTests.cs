@@ -295,6 +295,43 @@ public sealed class SessionTests
         Assert.Equal(expected, outcome.Error);
     }
 
+    /// <summary>A launcher whose Workers report the given end cause, whatever they did (what the sandbox says after the process has ended).</summary>
+    private sealed class CausedLauncher(ISandboxLauncher inner, WorkerEndCause cause) : ISandboxLauncher
+    {
+        public IWorkerProcess Start(WorkerStart start) => new Caused(inner.Start(start), cause);
+
+        private sealed class Caused(IWorkerProcess worker, WorkerEndCause cause) : IWorkerProcess
+        {
+            public Stream ToWorker => worker.ToWorker;
+
+            public Stream FromWorker => worker.FromWorker;
+
+            public WorkerEndCause EndCause => cause;
+
+            public Task WaitForExitAsync() => worker.WaitForExitAsync();
+
+            public void Kill() => worker.Kill();
+
+            public void Dispose() => worker.Dispose();
+        }
+    }
+
+    [Theory]
+    [InlineData("WorkerError", WorkerEndCause.MemoryLimit, ErrorCode.Mem)] // libvips ran out of memory at the cap and said "corrupt": the Job knows better
+    [InlineData("WorkerError", WorkerEndCause.None, ErrorCode.Corrupt)]
+    [InlineData("WorkerError", WorkerEndCause.TimeLimit, ErrorCode.Corrupt)] // only memory is blamed on an honest error
+    [InlineData("Normal", WorkerEndCause.MemoryLimit, null)] // a success stays a success
+    public async Task AnHonestErrorOfAWorkerThatHitTheMemoryCapIsEMem(string behaviour, WorkerEndCause cause, ErrorCode? expected)
+    {
+        var session = new WorkerSession(new CausedLauncher(TestLaunchers.For(Transport.InProcess, behaviour), cause), Kalei.FakeWorker.FakeCatalog.Create(),
+            new ListLog(), TestLaunchers.Times(Transport.InProcess));
+
+        var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(5) }, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, outcome.Error);
+        Assert.Null(outcome.Reason);
+    }
+
     [Fact]
     public async Task TheLimitsOfTheRequestReachTheLauncher()
     {

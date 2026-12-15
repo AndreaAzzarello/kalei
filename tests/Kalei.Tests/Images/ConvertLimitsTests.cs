@@ -1,0 +1,110 @@
+using System.Diagnostics;
+using System.Runtime.Versioning;
+using Kalei.Core.Conversions;
+using Kalei.Core.Ipc;
+using Kalei.Tests.Ipc;
+using Kalei.Tests.Modules;
+using Xunit;
+
+namespace Kalei.Tests.Images;
+
+/// <summary>Ticket 09a, criteria 3 and 5 and the memory ceiling postponed by ticket 07b: the Worker's limits hold with libvips' own (native) allocations.</summary>
+[SupportedOSPlatform("windows")]
+[Collection(Platform.SandboxTests.Name)]
+public sealed class ConvertLimitsTests : IDisposable
+{
+    private readonly Platform.TempFolder _root = new();
+    private readonly Platform.SandboxFixture _sandbox;
+    private readonly ImageTestKit _kit;
+
+    public ConvertLimitsTests(Platform.SandboxFixture sandbox)
+    {
+        _sandbox = sandbox;
+        _kit = new ImageTestKit(sandbox, _root);
+    }
+
+    public void Dispose() => _root.Dispose();
+
+    [Fact]
+    public async Task A_picture_that_does_not_fit_in_the_memory_of_the_Worker_ends_with_E_MEM_never_a_crash_and_the_next_Conversion_works()
+    {
+        // 64 MP: WebP holds the whole picture while it encodes (about 256 MB of pixels), the Worker may have 200 MB in all.
+        var big = PngEncoder.Write(_root.Combine("big.png"), 8000, 8000, (_, _) => (10, 20, 30, 255));
+        var small = new ConversionLimits { WorkerMemoryBytes = 200L * 1024 * 1024 };
+
+        var result = await _kit.ConvertAsync(big, "webp", small);
+
+        Assert.Equal(ErrorCode.Mem, result.Error); // 64 MP is under the pixel limit: the memory is what ran out
+        Assert.Null(result.Reason); // not a protocol event
+        _kit.AssertNothingLeftBehind();
+        Assert.True((await _kit.ConvertAsync(ImageTestKit.Sample("png"), "webp")).Succeeded); // the App is alive and the sandbox usable
+    }
+
+    /// <summary>The largest square that fits the 250 MP default (249,987,721 pixels): the pair that is hardest for each target Format.</summary>
+    private const int Side250Mp = 15_811;
+
+    [Theory]
+    [InlineData("png", "webp")] // the pair that needs the most memory: WebP holds the whole picture
+    [InlineData("png", "jpg")]
+    [InlineData("png", "tiff")]
+    [InlineData("tiff", "png")]
+    public async Task A_picture_at_the_pixel_limit_converts_within_the_memory_and_time_of_the_Limits_table(string from, string to)
+    {
+        var source = await MakeLimitPictureAsync(from);
+        var clock = Stopwatch.StartNew();
+
+        var result = await _kit.ConvertAsync(source, to);
+
+        var seconds = clock.Elapsed.TotalSeconds;
+        Assert.True(result.Succeeded, $"{result.Error} {result.Reason} after {seconds:F1} s");
+        Assert.True(clock.Elapsed < new ConversionLimits().TimeoutFor(new FileInfo(source).Length));
+        Record($"250 MP (15811 x 15811) {from} to {to}: {seconds:F1} s with {new ConversionLimits().WorkerMemoryBytes / (1024 * 1024)} MB; "
+            + $"source {new FileInfo(source).Length / 1024} KB, output {new FileInfo(result.OutputPath!).Length / 1024} KB");
+    }
+
+    [Fact]
+    public async Task Probe_and_Preview_of_a_picture_at_the_pixel_limit_answer_well_within_their_timeouts()
+    {
+        var source = await MakeLimitPictureAsync("png");
+        using var handle = File.OpenHandle(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var session = new WorkerSession(_sandbox.Launcher(BuiltinWorkerTests.BuiltinExe), Core.Modules.ModuleCatalog.LoadFolder(ModuleCatalogTests.ShippedModules),
+            _kit.Log, WatchdogTimes.Default);
+        var options = new RequestOptions { Timeout = TimeSpan.FromSeconds(60), Handles = [handle] };
+        var token = (int)handle.DangerousGetHandle();
+
+        var clock = Stopwatch.StartNew();
+        var probe = await session.RunAsync(new ProbeMessage { Source = token, Candidate = "png" }, options, null, TestContext.Current.CancellationToken);
+        var probeSeconds = clock.Elapsed.TotalSeconds;
+        clock.Restart();
+        var preview = await session.RunAsync(new PreviewMessage { Source = token, MaxSize = 512 }, options, null, TestContext.Current.CancellationToken);
+        var previewSeconds = clock.Elapsed.TotalSeconds;
+
+        Assert.True(probe.Succeeded, probe.Error?.ToString());
+        Assert.True(preview.Succeeded, preview.Error?.ToString());
+        Assert.True(probeSeconds < IpcLimits.ProbeTimeout.TotalSeconds, $"Probe took {probeSeconds:F1} s");
+        Assert.True(previewSeconds < IpcLimits.PreviewTimeout.TotalSeconds, $"Preview took {previewSeconds:F1} s");
+        Record($"250 MP PNG: Probe {probeSeconds:F1} s (timeout {IpcLimits.ProbeTimeout.TotalSeconds:F0} s), Preview 512 px {previewSeconds:F1} s (timeout {IpcLimits.PreviewTimeout.TotalSeconds:F0} s)");
+    }
+
+    /// <summary>A solid picture of 249,987,721 pixels (the largest square under the 250 MP default) in the given Format, a few MB on disk.</summary>
+    private async Task<string> MakeLimitPictureAsync(string format)
+    {
+        var png = PngEncoder.Write(_root.Combine("limit.png"), Side250Mp, Side250Mp);
+        if (format == "png")
+        {
+            return png;
+        }
+
+        var made = await _kit.ConvertAsync(png, format);
+        Assert.True(made.Succeeded, made.Error?.ToString());
+        var path = _root.Combine("limit." + format);
+        File.Move(made.OutputPath!, path);
+        return path;
+    }
+
+    private static void Record(string line)
+    {
+        TestContext.Current.SendDiagnosticMessage(line);
+        File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "limits-250mp.txt"), line + Environment.NewLine);
+    }
+}

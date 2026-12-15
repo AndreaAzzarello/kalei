@@ -33,18 +33,24 @@ internal static class PngEncoder
         WriteChunk(file, "IHDR", header);
 
         using var data = new MemoryStream();
-        using (var z = new ZLibStream(data, CompressionLevel.Optimal, leaveOpen: true))
+        using (var z = new ZLibStream(data, CompressionLevel.Fastest, leaveOpen: true))
         {
             var row = new byte[1 + (width * 4)];
+            var rowIsFixed = false;
             for (var y = 0; y < height; y++)
             {
-                for (var x = 0; x < width; x++)
+                if (!rowIsFixed)
                 {
-                    var (r, g, b, a) = pixel?.Invoke(x, y) ?? ((byte)255, (byte)0, (byte)0, (byte)255);
-                    row[1 + (x * 4)] = r;
-                    row[2 + (x * 4)] = g;
-                    row[3 + (x * 4)] = b;
-                    row[4 + (x * 4)] = a;
+                    for (var x = 0; x < width; x++)
+                    {
+                        var (r, g, b, a) = pixel?.Invoke(x, y) ?? ((byte)255, (byte)0, (byte)0, (byte)255);
+                        row[1 + (x * 4)] = r;
+                        row[2 + (x * 4)] = g;
+                        row[3 + (x * 4)] = b;
+                        row[4 + (x * 4)] = a;
+                    }
+
+                    rowIsFixed = pixel is null; // a solid picture: one row serves them all
                 }
 
                 z.Write(row);
