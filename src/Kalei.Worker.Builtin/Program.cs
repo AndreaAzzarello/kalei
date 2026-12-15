@@ -14,7 +14,8 @@ internal static class Program
 
         await using var fromCore = Open(input, FileAccess.Read);
         await using var toCore = Open(output, FileAccess.Write);
-        return await new WorkerHost(fromCore, toCore, new Images.ImagesEngine(), TimeSpan.FromSeconds(1)).RunAsync(CancellationToken.None).ConfigureAwait(false);
+        var registry = EngineRegistry.CreateBuiltin();
+        return await new WorkerHost(fromCore, toCore, registry, registry.Modules, TimeSpan.FromSeconds(1)).RunAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     private static FileStream Open(long handle, FileAccess access) =>

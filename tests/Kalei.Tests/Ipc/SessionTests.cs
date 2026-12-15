@@ -11,13 +11,6 @@ namespace Kalei.Tests.Ipc;
 /// </summary>
 public sealed class SessionTests
 {
-    private sealed class FakeCatalog : IModuleCatalog
-    {
-        public bool HasModule(string id, string version) => id == "images" && version == "1.0.0";
-
-        public bool HasFormat(string id) => id is "png" or "webp";
-    }
-
     private sealed class ListLog : IKaleiLog
     {
         public List<LogEvent> Events { get; } = [];
@@ -38,7 +31,7 @@ public sealed class SessionTests
     {
         var launcher = TestLaunchers.For(transport, behaviour);
         var log = new ListLog();
-        var session = new WorkerSession(launcher, new FakeCatalog(), log, TestLaunchers.Times(transport));
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), log, TestLaunchers.Times(transport));
         var options = new RequestOptions { Timeout = timeout ?? TimeSpan.FromSeconds(30), SourceSize = sourceSize };
         var outcome = await session.RunAsync(request, options, progress, cancelSource?.Token ?? TestContext.Current.CancellationToken);
         return (outcome, log, launcher);
@@ -295,7 +288,7 @@ public sealed class SessionTests
     [InlineData(WorkerEndCause.None, ErrorCode.Crash)]
     public async Task ChannelClosedBySandboxLimit_IsEMemOrETime_OtherwiseECrash(WorkerEndCause cause, ErrorCode expected)
     {
-        var session = new WorkerSession(new EndedByLauncher(cause), new FakeCatalog(), new ListLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(new EndedByLauncher(cause), Kalei.FakeWorker.FakeCatalog.Create(), new ListLog(), WatchdogTimes.Default);
 
         var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(1) }, null, TestContext.Current.CancellationToken);
 
@@ -306,7 +299,7 @@ public sealed class SessionTests
     public async Task TheLimitsOfTheRequestReachTheLauncher()
     {
         var launcher = new EndedByLauncher(WorkerEndCause.None);
-        var session = new WorkerSession(launcher, new FakeCatalog(), new ListLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), new ListLog(), WatchdogTimes.Default);
         using var handle = File.OpenHandle(typeof(SessionTests).Assembly.Location);
         var options = new RequestOptions { Timeout = TimeSpan.FromSeconds(30), MemoryLimitBytes = 123_456_789, Handles = [handle] };
 
@@ -320,7 +313,7 @@ public sealed class SessionTests
     [Fact]
     public async Task LauncherThatCannotStart_IsESandbox_AndNothingRuns()
     {
-        var session = new WorkerSession(new RefusingLauncher(), new FakeCatalog(), new ListLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(new RefusingLauncher(), Kalei.FakeWorker.FakeCatalog.Create(), new ListLog(), WatchdogTimes.Default);
 
         var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(1) }, null, TestContext.Current.CancellationToken);
 
@@ -337,7 +330,7 @@ public sealed class SessionTests
     public async Task LauncherThatCannotStart_IsLoggedWithTheFailureAndTheOsCode_AndNothingElse()
     {
         var log = new ListLog();
-        var session = new WorkerSession(new FailingLauncher(new SandboxStartException(SandboxFailure.Job, 5)), new FakeCatalog(), log, WatchdogTimes.Default);
+        var session = new WorkerSession(new FailingLauncher(new SandboxStartException(SandboxFailure.Job, 5)), Kalei.FakeWorker.FakeCatalog.Create(), log, WatchdogTimes.Default);
 
         await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(1) }, null, TestContext.Current.CancellationToken);
 
@@ -352,7 +345,7 @@ public sealed class SessionTests
     public async Task LauncherThatThrowsAnythingElse_IsESandboxWithFailureOther()
     {
         var log = new ListLog();
-        var session = new WorkerSession(new FailingLauncher(new InvalidOperationException("a message that names a path")), new FakeCatalog(), log, WatchdogTimes.Default);
+        var session = new WorkerSession(new FailingLauncher(new InvalidOperationException("a message that names a path")), Kalei.FakeWorker.FakeCatalog.Create(), log, WatchdogTimes.Default);
 
         var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(1) }, null, TestContext.Current.CancellationToken);
 
@@ -363,7 +356,7 @@ public sealed class SessionTests
     [Fact]
     public async Task ARequestThatIsNotARequest_IsRefused()
     {
-        var session = new WorkerSession(TestLaunchers.For(Transport.InProcess, "Normal"), new FakeCatalog(), new ListLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(TestLaunchers.For(Transport.InProcess, "Normal"), Kalei.FakeWorker.FakeCatalog.Create(), new ListLog(), WatchdogTimes.Default);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             session.RunAsync(new CancelMessage(), new RequestOptions { Timeout = TimeSpan.FromSeconds(1) }, null, TestContext.Current.CancellationToken));

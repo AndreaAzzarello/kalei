@@ -28,6 +28,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The manifests of the built-in Modules (docs/module-manifest.md). Twice, on purpose: next to the exe, where the Core reads them
+         with the same loader as an Optional module's, and inside the exe, where the Worker takes its Hello from, so that a manifest
+         changed on disk after the build shows up as a Hello the Core refuses. -->
+    <None Include="Modules\**\module.json" Link="modules\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Modules\**\module.json" LogicalName="modules/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The IPC tests drive the Worker host directly (in-process) as well as the executable. -->
     <InternalsVisibleTo Include="Kalei.Tests" />
   </ItemGroup>

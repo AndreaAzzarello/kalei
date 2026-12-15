@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\Kalei.FakeWorker\FakeCatalog.cs" Link="FakeCatalog.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Kalei.Core\Kalei.Core.csproj" />
     <ProjectReference Include="..\..\src\Kalei.Platform.Windows\Kalei.Platform.Windows.csproj" />
   </ItemGroup>

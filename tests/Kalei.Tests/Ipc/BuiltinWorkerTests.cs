@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using Kalei.Core.Ipc;
 using Kalei.Core.Logging;
+using Kalei.Core.Modules;
 using Kalei.Worker.Builtin;
 using Xunit;
 
@@ -11,12 +12,8 @@ namespace Kalei.Tests.Ipc;
 [SupportedOSPlatform("windows")]
 public sealed class BuiltinWorkerTests
 {
-    internal sealed class BuiltinCatalog : IModuleCatalog
-    {
-        public bool HasModule(string id, string version) => BuiltinModules.All.Any(m => m.Id == id && m.Version == version);
-
-        public bool HasFormat(string id) => true;
-    }
+    /// <summary>The manifests that ship with the Worker, through the real loader.</summary>
+    internal static ModuleCatalog BuiltinCatalog() => ModuleCatalog.LoadFolder(Modules.ModuleCatalogTests.ShippedModules);
 
     internal sealed class NoLog : IKaleiLog
     {
@@ -42,7 +39,7 @@ public sealed class BuiltinWorkerTests
         };
         var launcher = new ProcessLauncher(BuiltinExe);
         var log = new NoLog();
-        var session = new WorkerSession(launcher, new BuiltinCatalog(), log, WatchdogTimes.Default);
+        var session = new WorkerSession(launcher, BuiltinCatalog(), log, WatchdogTimes.Default);
 
         var outcome = await session.RunAsync(request, new RequestOptions { Timeout = TimeSpan.FromSeconds(30) }, null, TestContext.Current.CancellationToken);
 

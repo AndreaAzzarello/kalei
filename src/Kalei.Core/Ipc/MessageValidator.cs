@@ -10,22 +10,22 @@ internal static partial class MessageValidator
     private const long MaxExactInteger = 9_007_199_254_740_991;
 
     [GeneratedRegex("^[A-Za-z0-9._+-]{1,64}$")]
-    private static partial Regex WorkerId();
+    internal static partial Regex WorkerId();
 
     [GeneratedRegex("^[a-z0-9-]{1,32}$")]
-    private static partial Regex ModuleId();
+    internal static partial Regex ModuleId();
 
     [GeneratedRegex(@"^\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]*)?$")]
-    private static partial Regex Semver();
+    internal static partial Regex Semver();
 
     [GeneratedRegex("^[a-z0-9]{1,16}$")]
-    private static partial Regex FormatId();
+    internal static partial Regex FormatId();
 
     [GeneratedRegex("^[a-z0-9-]{1,32}$")]
     private static partial Regex Encoding();
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9]{0,31}$")]
-    private static partial Regex OptionKey();
+    internal static partial Regex OptionKey();
 
     public static void Validate(IpcMessage message, Direction direction)
     {

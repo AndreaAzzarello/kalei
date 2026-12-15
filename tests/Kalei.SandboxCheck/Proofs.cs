@@ -157,13 +157,6 @@ internal static class Proofs
 
     // ----------------------------------------------------------------------------------------------------- limits and ending
 
-    private sealed class Catalog : IModuleCatalog
-    {
-        public bool HasModule(string id, string version) => id == "images" && version == "1.0.0";
-
-        public bool HasFormat(string id) => id is "png" or "webp";
-    }
-
     private sealed class NoLog : IKaleiLog
     {
         public void Write(LogEvent logEvent)
@@ -182,7 +175,7 @@ internal static class Proofs
         TimeSpan within, ErrorCode expected, ProtocolReason? expectedReason)
     {
         var launcher = new Recording(new WindowsSandboxLauncher(s_setup, s_fakeWorker, behaviour));
-        var session = new WorkerSession(launcher, new Catalog(), new NoLog(), WatchdogTimes.Default);
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), new NoLog(), WatchdogTimes.Default);
         using var cancel = new CancellationTokenSource();
         if (cancelAfter is { } after)
         {
@@ -278,7 +271,7 @@ internal static class Proofs
         var launcher = new Recording(new WindowsSandboxLauncher(setup, s_fakeWorker, "Normal"));
         try
         {
-            var outcome = await new WorkerSession(launcher, new Catalog(), new NoLog(), WatchdogTimes.Default)
+            var outcome = await new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), new NoLog(), WatchdogTimes.Default)
                 .RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(5) }, null, CancellationToken.None);
             var pass = outcome.Error == ErrorCode.Sandbox && launcher.Last is null;
             return new ProofResult("setup-missing", "without the set-up nothing starts and the answer is E_SANDBOX", pass ? "PASS" : "FAIL", "",

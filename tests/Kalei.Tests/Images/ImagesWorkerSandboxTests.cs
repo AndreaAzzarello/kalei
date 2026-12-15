@@ -20,7 +20,7 @@ public sealed class ImagesWorkerSandboxTests(SandboxFixture sandbox) : IDisposab
     {
         var png = PngEncoder.Write(_root.Combine("a.png"), 5, 3);
         using var source = File.OpenHandle(png, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var session = new WorkerSession(sandbox.Launcher(BuiltinWorkerTests.BuiltinExe), new BuiltinWorkerTests.BuiltinCatalog(),
+        var session = new WorkerSession(sandbox.Launcher(BuiltinWorkerTests.BuiltinExe), BuiltinWorkerTests.BuiltinCatalog(),
             new BuiltinWorkerTests.NoLog(), WatchdogTimes.Default);
 
         var outcome = await session.RunAsync(
