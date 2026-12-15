@@ -50,7 +50,7 @@ The set must remain distinguishable for common colour-vision deficiencies; icon 
 
 ## Shape, space, motion
 - Radius: Drop zone 16, buttons 10, chips and fields 8, progress track 4. Larger radius for larger objects.
-- Spacing on a 4 px grid: 8, 12, 16, 24, 32. Window 560×640 default, minimum 480×560.
+- Spacing on a 4 px grid: 8, 12, 16, 24, 32. Window 560×640 preferred, reduced to the work area of the screen when it opens (so it fits 1920×1080 at 200%, about 460 DIP of client height), minimum 480×440; checked by layout tests in both languages (ticket 10a, 2026-12-15).
 - Buttons: height 40; primary filled with the accent; secondary 1 px border, transparent. Focus ring 2 px accent + 2 px offset.
 - **Accent transition**: 240 ms, ease-out, colour cross-fade; the icon rotates one 120° step (seamless because the Bloom has three identical petals). **Precedence**: Windows "Reduce animations" on, or Kalei's "Colour transition" off, means an instant change; the stricter setting wins.
 - Progress bar: determinate, accent-coloured, 8 px high, no shimmer. Done: the bar fills, the icon does one 120° turn, then rests.

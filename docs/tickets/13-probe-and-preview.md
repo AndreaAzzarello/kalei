@@ -7,6 +7,8 @@
 - **Stories**: 48, 49 ([user stories](../spec/1.0-windows.md#user-stories))
 - **Spec**: [1.0 Windows spec](../spec/1.0-windows.md)
 
+> **Progress (2026-12-15)**: criteria 1 to 4 were built in ticket [10a](10a-main-window-file-card.md) (`FileInspector`, the file card, no decoder in the App, a neutral glyph when the preview fails). What is left here is criterion 5 (debounce of 150 ms, at most 2 Preview Workers) and the text and data previews of the later Module tickets.
+
 ## What to build
 The user sees a preview of the file on the file card, produced by a sandboxed Worker.
 

@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a, step 10: documents
+- design-brief: window preferred 560x640, reduced to the work area, minimum 480x440. TRD: strings mechanism, language, logotype font recipe (static 600 instance), Reduce animations call, the test-only `Avalonia.Headless`, the file layout. release-pipeline: the Worker in `worker\` (to be confirmed by tickets 30 and 31). Ticket 10a: status needs-owner-hardware and notes; ticket 13: criteria 1 to 4 built in 10a; ticket index updated.
+
 ## 2026-12-15 — Ticket 10a, step 9: start-up marks and the VM kit (criterion 8)
 - `StartupMarks` (port of the 03c markers): `Kalei.App.exe --startup-marks <file>` appends one JSON line (runtime, main, frameworkReady, windowCreated, opened, frame1, frame2, ready; ms from process creation) and the App closes by itself. Without the switch nothing is written, so the measured binary is the shipped one. `ready` is the end of the start-up work (journal recovery, manifests, sandbox set-up), after the second frame.
 - **Layout decision for the owner:** the App and the Worker are both published self-contained and trimmed, and each trimming keeps only what its own program uses, so they cannot share one folder (the second publish overwrites `Kalei.Core.dll` and the framework libraries of the first). The Worker therefore lives in `worker\` next to the App (`WindowsInstallerLayout.WorkerDirectory`), the sandbox access is granted on that folder only, and `--remove-sandbox` uses it too. The release-pipeline text ("install folder", "files directly in it") assumed one folder; tickets 30 and 31 must follow this layout or choose another.
