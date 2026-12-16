@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 10a, criterion 8: cold start of the real window on the VM
+- Reference VM (Windows 10 22H2 build 19045.6456, 2 vCPU, 4 GB, Defender on), App ReadyToRun, W7 method, 10 cold starts: **second frame median 958.4 ms (918.8 to 1,107.4) against 1,300 ms: met.** Complete start median 1,124.4 ms; first start after the copy 1,247.4 ms (ready 1,487.2). 0 failed starts, about 76 MB, clean-up exit 0.
+- Against W7 of 03c (968 ms) and #47 (1,122.7 ms): level with the spike window, no visible cost of the real view or the font. Longest phase `Main` to framework ready, about 390 ms (Avalonia initialisation): a pointer for later, no action now.
+- Phases, comparison and conditions: [ticket-0](docs/ticket-0.md#w7--the-real-window-cold-on-the-reference-vm-ticket-10a-run-2026-12-16); ticket 10a notes updated. Documentation only, no code.
+
 ## 2026-12-16 — SessionTests no longer depend on short watchdogs
 - `Canary_Normal_ReturnsTheCanaryResult(InProcess)` failed on the CI of main after #75 (6.9 s, `SessionTests.cs:92`), and `Preview_Normal` had failed once before: the in-process watchdog (Hello 1 s, heartbeat 500 ms) fired on a loaded runner before the scripted Worker wrote its first frame.
 - Every test now runs with the watchdogs far away (60 s); a test that proves a timer shortens only that one (`OnlyShort`: Hello, Heartbeat, or the request's own timeout), and the cancel-grace test shortens only `CancelGrace`. The memory-cap test no longer uses the short times either. No test code outside `SessionTests` changed.
