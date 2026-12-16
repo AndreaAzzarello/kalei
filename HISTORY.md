@@ -2,6 +2,30 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 11, review and checks
+- Review (ponytail): accepted the rename of one test whose name described the wrong case; left as they are, on purpose, the lists exposed behind `IReadOnlyList` (nobody casts them, the hit-test reads only the count) and the 10,000-file test (checks the answer, cannot prove linear cost; no timer by the owner's rule).
+- Warm start on the PC, shipped App (trimmed, ReadyToRun) of `main` and of this branch, interleaved, 10 rounds: second frame median 475.9 ms on main, 481.2 ms on the branch (+5.3 ms, +1.1 %), under the limit (30 ms or 5 %). The App does not call Donut yet, and the trimmer leaves `Kalei.Donut.dll` out of both builds.
+- Donut suite: 51 tests, 0.14 s of test time in total (the slowest, the property test, 55 ms); the whole host run takes 0.8 to 1.0 s of which most is start-up. The 10,000-file test builds its inputs once, so its time is the rule's own.
+- Build with warnings as errors, format check, both publishes with warnings as errors and the whole suite, run on the last commit before the push.
+
+## 2026-12-16 — Ticket 11, step 4: documents
+- Ticket 11: notes from the work (inputs as plain data, angle and edge conventions, gap in degrees and closed ring for one Slice, what is an exception and what a result, what is left to 12a, 12b and 14a). No other document changes: the TRD has no new dependency, the glossary terms (Slice, Face, Hub) are used as they are.
+
+## 2026-12-16 — Ticket 11, step 3: the Format rule for a Batch (criterion 4)
+- `FormatRule.For(files, faceOrder)` and `Skipped(files, chosen)` (the library has no reference to Core: a file is its Source id plus its target list, which the caller takes from `TargetFormats.For`; files are named by position, never by name or path). Per Format a file converts (it is in its targets), is already in it (Source is the Format and it is not in its targets: skipped) or makes the Format invalid. Offered: no file invalid and at least one converts, in face order; none left is the `SplitBatch` result. TXT to TXT needs no special case: it works once the text Module's manifest declares the pair `txt` to `txt` (ticket 23, criterion 2; no such manifest exists yet, so the tests use a plain-data TXT file).
+- One pass over the files (counts per Format), no loop over file pairs; the test runs 10,000 files with no timer. Ids compared ordinal (`PNG` and `png` stay two Formats, tested). No file, a repeated or empty id (in targets or in the face order), a null list: exception (a mistake of the caller). `Skipped` for a Format that is not offered: exception.
+- Tests first (build failed, then 12 green); the PNG expectation comes from the real manifests, not a number. Whole Donut suite: 51 tests in under 1 s.
+
+## 2026-12-16 — Ticket 11, step 2: hit-test (criterion 2)
+- `DonutFace.HitTest(dx, dy)` returns the index or null. It divides the angle by the width of a Slice (no loop over Slices), so one Slice or none holds by construction; radius limits half-open (inner is in the ring, outer is outside); a Slice owns its start edge. Not Ready, NaN or infinite input: always null.
+- The property test (fixed seed, 10,000 points per Donut of 1 to 8 Slices) builds each point from the Slice's own centre and width (inside, in the gap, in the Hub, outside) and never asks `HitTest` for the answer. A second one puts points on the edge of two Slices with no gap and requires exactly one of the neighbours.
+- The edge test failed on the first version (red): with no gap, rounding gave an offset a hair below zero and the point was over no Slice. The offset is now held inside [0, step).
+
+## 2026-12-16 — Ticket 11, step 1: layout of the Donut (criteria 1 and 3)
+- `Kalei.Donut`: `DonutShape` (radii and an angular gap, validated: finite, 0 < inner < outer, 0 <= gap < 45), `DonutFace.Layout(formats, shape)` and the outcomes Ready, NoTargets, TooManyTargets (more than 8: nothing laid out, no exception). Angles are clockwise from twelve; Slice 0 is centred at twelve; start and sweep already exclude the gap, so the control of 12a draws what the hit-test will use. One Slice is a closed ring (effective gap 0). Gap in degrees: neither the design brief nor app-flow define it.
+- Format ids are compared ordinal as the manifests give them (lower case): `PNG` and `png` are two formats; an empty or repeated id is an `ArgumentException`.
+- Tests first: the test class did not compile before the types existed (red), 29 pass after.
+
 ## 2026-12-16 — Ticket 10b, final review: the window tests did not run to the end
 - **The window tests of 10a and 10b verified nothing.** `HeadlessApp.RunAsync(Func<Task>)` returned as soon as the body reached its first await, so every window test passed whatever it asserted (an `Assert.Fail` as the first line passed). The helper now awaits the body; `HeadlessAppTests` fail on the old helper and pass on the new one (failure before and after an await, body finished, value form). No other helper of the suite has the defect (searched: `async void`, `Dispatcher.Post`, `Dispatch`, `Func<Task>`, fire-and-forget).
 - With the tests real, 7 failed. Product: the Done state was taller than the minimum window (content 345 against 336 at 480x440; the output name now stops at two lines with a tooltip and the spacing is tighter, the 3 sizes in both languages fit) and after Dismiss the focus request went to the list, which is not a tab stop (it now goes to the chosen format). Tests of 10a that only passed because nothing ran: the keyboard test focused the list (it focuses the chosen item now, the arrow keys then move the choice) and "the check can fail" asked for a window smaller than its own minimum (it limits the room of the scroll area instead).
