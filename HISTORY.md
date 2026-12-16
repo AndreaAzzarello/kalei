@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 10b, step 2: the states after Convert (ViewModel, error map, strings)
+- `MainState` gains Converting, Cancelling, Done and Error; `EdgeSignal` (None, Done, Error) is what the window edge will show. Convert re-checks the Source (exists, length, last write, Format from the header) off the UI thread before the Conversion: a changed or missing file goes back to the Drop zone with a message; the Broker stays the authority. Cancel goes through Cancelling and back to the card, also when the Core had to kill the Worker (never an error); a Conversion that finished before the Cancel arrived shows Done.
+- Progress is untrusted: clamped to 0..1, never backwards, not finite ignored, at most ten a second and at least one a second while it moves; a Worker with no number leaves the bar indeterminate. Every code of the catalogue has an English and an Italian text (limits from the same `ConversionLimits`, formatted by language, no "Settings" pointer until Settings exists); the card of a file over the limit names the limit too.
+- Dismiss returns to the card with the format still chosen (app-flow updated in step 5). Tests: `ConvertViewModelTests` (18), no timers (a manual clock for the throttle).
+
 ## 2026-12-16 — Ticket 10b, step 1: progress through the runner, stamp of the Source, scripted Workers
 - `ConversionRunner` takes an optional `IProgress<ProgressMessage>` (default null, existing callers unchanged) and implements `IFileConverter` (the one method the window needs). `IFileInspector.Stamp` (length, last write, Format from the header) lets the window notice a changed Source before a Conversion; the Broker stays the authority. `IShellReveal` is the Core side of Show in folder.
 - FakeWorker: `write:progress` (three fractions, then the result) and `write:cancellable` (obeys Cancel). `ConversionRunnerTests` (real sandbox): success, Source hash unchanged, " (1)" name, E_IO, crash, Cancel obeyed and Cancel ignored (killed after the grace), no partial file or journal entry, no Worker left alive.

@@ -1,10 +1,11 @@
 using System.Collections.ObjectModel;
 using Kalei.Core.Conversions;
 using Kalei.Core.Ipc;
+using Kalei.Core.Platform;
 
 namespace Kalei.App;
 
-/// <summary>The states of the main window for one file (app-flow.md, states 1, 2 and 4). Converting, Done and Error are ticket 10b.</summary>
+/// <summary>The states of the main window for one file (app-flow.md, states 1, 2, 4, 6, 7 and 8).</summary>
 public enum MainState
 {
     /// <summary>No file: the Drop zone.</summary>
@@ -15,6 +16,26 @@ public enum MainState
 
     /// <summary>A target is chosen, so Convert is enabled.</summary>
     TargetChosen,
+
+    /// <summary>The Worker is converting: progress and Cancel.</summary>
+    Converting,
+
+    /// <summary>Cancel was asked: the Worker is stopping (the Core kills it after the grace). The user sees "cancelled", never an error.</summary>
+    Cancelling,
+
+    /// <summary>The Output exists: its name and real size, Show in folder, Convert another.</summary>
+    Done,
+
+    /// <summary>A coded, plain-language error: Retry or Dismiss.</summary>
+    Error,
+}
+
+/// <summary>What the window edge shows (design brief, "Window edge"). It changes instantly, never animates.</summary>
+public enum EdgeSignal
+{
+    None,
+    Done,
+    Error,
 }
 
 /// <summary>One line of the target list.</summary>
@@ -22,10 +43,31 @@ public sealed record TargetItem(string Format, string Label);
 
 /// <summary>
 /// What the main window shows and does for a single file. No window code: it is tested without one. The file is read only by the
-/// <see cref="IFileInspector"/> (header in the Core, picture in a Worker); this class never decodes anything (S3).
+/// <see cref="IFileInspector"/> (header in the Core, picture in a Worker); this class never decodes anything (S3). A Conversion runs
+/// through <see cref="IFileConverter"/>; the file, the journal and the Worker are the Core's business, never this class's.
 /// </summary>
-public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> ready, Localizer text) : ViewModelBase, IDisposable
+/// <param name="limits">The same instance the converter was built with, so a limit shown is the limit enforced.</param>
+/// <param name="clock">Only for the progress throttle; tests pass their own.</param>
+public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> ready, Localizer text, IFileConverter? converter = null,
+    IShellReveal? reveal = null, ConversionLimits? limits = null, TimeProvider? clock = null) : ViewModelBase, IDisposable
 {
+    private static readonly TimeSpan MinProgressGap = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan MaxProgressGap = TimeSpan.FromSeconds(1);
+
+    private readonly ConversionLimits _limits = limits ?? new ConversionLimits();
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+    private CancellationTokenSource? _run;
+    private string? _path;
+    private SourceStamp? _stamp;
+    private long _length;
+    private string? _outputPath;
+    private ErrorCode? _error;
+    private double _progress;
+    private bool _hasProgress;
+    private long _progressAt;
+    private string? _dropMessage;
+    private string _doneName = "";
+    private string _doneSize = "";
     private readonly ObservableCollection<TargetItem> _targets = [];
     private CancellationTokenSource? _current;
     private MainState _state;
@@ -39,13 +81,78 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     private IReadOnlyList<string> _notices = [];
     private bool _ready;
 
-    public MainState State { get => _state; private set { Set(ref _state, value); Raise(nameof(IsEmpty)); Raise(nameof(HasFile)); } }
+    public MainState State
+    {
+        get => _state;
+        private set
+        {
+            Set(ref _state, value);
+            foreach (var name in StateDependent)
+            {
+                Raise(name);
+            }
+        }
+    }
+
+    private static readonly string[] StateDependent =
+    [
+        nameof(IsEmpty), nameof(HasFile), nameof(IsIdle), nameof(IsConverting), nameof(IsCancelling), nameof(IsDone), nameof(IsError),
+        nameof(IsBusy), nameof(TargetsVisible), nameof(CanConvert), nameof(CanCancel), nameof(Edge), nameof(StatusText),
+    ];
 
     public bool IsEmpty => State == MainState.Empty;
 
     public bool HasFile => State != MainState.Empty;
 
     public bool HasTargets => _targets.Count > 0;
+
+    /// <summary>The card with its target list and Convert (states 2 and 4); not while a Conversion runs or shows its result.</summary>
+    public bool IsIdle => State is MainState.FileDropped or MainState.TargetChosen;
+
+    public bool IsConverting => State is MainState.Converting or MainState.Cancelling;
+
+    public bool IsCancelling => State == MainState.Cancelling;
+
+    public bool IsDone => State == MainState.Done;
+
+    public bool IsError => State == MainState.Error;
+
+    /// <summary>The file cannot be removed or replaced while a Conversion runs.</summary>
+    public bool IsBusy => IsConverting;
+
+    public bool TargetsVisible => IsIdle && HasTargets;
+
+    public bool CanCancel => State == MainState.Converting;
+
+    public EdgeSignal Edge => State switch { MainState.Done => EdgeSignal.Done, MainState.Error => EdgeSignal.Error, _ => EdgeSignal.None };
+
+    /// <summary>A plain sentence in the Drop zone: why the file was sent back (it changed or moved).</summary>
+    public string? DropMessage { get => _dropMessage; private set => Set(ref _dropMessage, value); }
+
+    /// <summary>Between 0 and 1; only meaningful while <see cref="IsIndeterminate"/> is false.</summary>
+    public double ProgressValue { get => _progress; private set => Set(ref _progress, value); }
+
+    /// <summary>No fraction has arrived: the bar says "working" without a number. Images report none today.</summary>
+    public bool IsIndeterminate => !_hasProgress;
+
+    public string StatusText => State switch
+    {
+        MainState.Converting => text["status.converting"],
+        MainState.Cancelling => text["status.cancelling"],
+        MainState.Done => text["status.done"],
+        MainState.Error => text["status.error"],
+        _ => "",
+    };
+
+    public string DoneName { get => _doneName; private set => Set(ref _doneName, value); }
+
+    public string DoneSize { get => _doneSize; private set => Set(ref _doneSize, value); }
+
+    /// <summary>The plain-language message of the error, from its code alone (never from the Worker, never a path).</summary>
+    public string ErrorMessage => _error is { } code ? ErrorText(code) : "";
+
+    /// <summary>The short code of the catalogue, for example <c>E_CORRUPT</c>, with its label.</summary>
+    public string ErrorCodeText => _error is { } code ? text.Format("error.code", WireName(code)) : "";
 
     /// <summary>The Category id of the file: it picks the accent. <c>other</c> while there is no file or the file is unknown.</summary>
     public string Category { get => _category; private set { Set(ref _category, value); Raise(nameof(CategoryName)); } }
@@ -75,7 +182,11 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         set
         {
             Set(ref _selected, value);
-            State = _state == MainState.Empty ? MainState.Empty : value is null ? MainState.FileDropped : MainState.TargetChosen;
+            if (IsIdle)
+            {
+                State = value is null ? MainState.FileDropped : MainState.TargetChosen;
+            }
+
             Raise(nameof(CanConvert));
         }
     }
@@ -104,11 +215,30 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
 
     public string SettingsLabel => text["settings.open"];
 
+    public string CancelLabel => text["action.cancel"];
+
+    public string ShowInFolderLabel => text["action.showinfolder"];
+
+    public string ConvertAnotherLabel => text["action.convertanother"];
+
+    public string RetryLabel => text["action.retry"];
+
+    public string DismissLabel => text["action.dismiss"];
+
+    public string ProgressA11y => text["progress.a11y"];
+
+    public string SavedAsLabel => text["done.saved"];
+
     public string PickerTitle => text["picker.title"];
 
     /// <summary>Reads a dropped or chosen file. A newer drop replaces an older one still being read.</summary>
     public async Task LoadAsync(string path)
     {
+        if (IsBusy)
+        {
+            return;
+        }
+
         Stop();
         var mine = _current = new CancellationTokenSource();
         var start = await ready.ConfigureAwait(true);
@@ -117,20 +247,242 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
             return;
         }
 
-        var info = await inspector.InspectAsync(path, mine.Token).ConfigureAwait(true);
+        // The stamp is taken while the inspection runs, not after it: a file that changes meanwhile is then noticed before the Conversion.
+        var inspecting = inspector.InspectAsync(path, mine.Token);
+        var stamp = await Task.Run(() => inspector.Stamp(path), CancellationToken.None).ConfigureAwait(true);
+        var info = await inspecting.ConfigureAwait(true);
         if (mine.IsCancellationRequested)
         {
             return;
         }
 
         _ready = start.Catalog is not null && start.SandboxReady;
+        _path = path;
+        _stamp = stamp;
+        _length = info.Length;
+        DropMessage = null;
         Show(info, start);
     }
 
     /// <summary>Back to the Drop zone.</summary>
     public void Remove()
     {
+        if (!IsBusy)
+        {
+            Reset();
+            DropMessage = null;
+        }
+    }
+
+    /// <summary>Done: the window returns to the Drop zone for the next file.</summary>
+    public void ConvertAnother() => Remove();
+
+    /// <summary>Error: back to the card, the chosen format still selected.</summary>
+    public void Dismiss()
+    {
+        if (State == MainState.Error)
+        {
+            ClearResult();
+            State = SelectedTarget is null ? MainState.FileDropped : MainState.TargetChosen;
+        }
+    }
+
+    /// <summary>Starts the Conversion of the file with the chosen format (also Retry). Returns when it has ended.</summary>
+    public async Task ConvertAsync()
+    {
+        if (converter is null || _path is not { } path || SelectedTarget is not { } target || !_ready
+            || State is not (MainState.TargetChosen or MainState.Error))
+        {
+            return;
+        }
+
+        ClearResult();
+        ProgressValue = 0;
+        _hasProgress = false;
+        Raise(nameof(IsIndeterminate));
+        var run = _run = new CancellationTokenSource();
+        State = MainState.Converting; // at once: the re-check below reads the file, and a second click must find the button gone
+
+        // UX only: the Broker opens and checks the file again whatever this says. Read off the UI thread.
+        if (await Task.Run(() => inspector.Stamp(path), CancellationToken.None).ConfigureAwait(true) != _stamp)
+        {
+            _run = null;
+            run.Dispose();
+            Reset();
+            DropMessage = text["card.changed"];
+            return;
+        }
+
+        if (run.IsCancellationRequested)
+        {
+            _run = null;
+            run.Dispose();
+            State = TargetChosenOrDropped();
+            return;
+        }
+
+        ConversionResult result;
+        try
+        {
+            result = await converter.ConvertAsync(path, Path.GetDirectoryName(path) ?? "", target.Format, new UiProgress(this), run.Token).ConfigureAwait(true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            result = new ConversionResult { Error = run.IsCancellationRequested ? ErrorCode.Cancelled : ErrorCode.Io };
+        }
+
+        var cancelled = run.IsCancellationRequested;
+        _run = null;
+        run.Dispose();
+        if (result.Succeeded)
+        {
+            await ShowDoneAsync(result.OutputPath!).ConfigureAwait(true);
+        }
+        else if (cancelled || result.Error == ErrorCode.Cancelled)
+        {
+            State = TargetChosenOrDropped(); // killed or stopped, the user asked for it: no error, nothing left behind (the Core removed it)
+        }
+        else
+        {
+            _error = result.Error;
+            Raise(nameof(ErrorMessage));
+            Raise(nameof(ErrorCodeText));
+            State = MainState.Error;
+        }
+    }
+
+    /// <summary>Asks the Worker to stop. The Core ends it after its grace and removes the partial Output.</summary>
+    public void Cancel()
+    {
+        if (State == MainState.Converting && _run is { } run)
+        {
+            State = MainState.Cancelling;
+            run.Cancel();
+        }
+    }
+
+    /// <summary>Show in folder: only the path the Conversion returned goes to the shell.</summary>
+    public void ShowInFolder()
+    {
+        if (State == MainState.Done && _outputPath is { } path)
+        {
+            reveal?.Reveal(path);
+        }
+    }
+
+    private MainState TargetChosenOrDropped() => SelectedTarget is null ? MainState.FileDropped : MainState.TargetChosen;
+
+    private async Task ShowDoneAsync(string outputPath)
+    {
+        _outputPath = outputPath;
+        DoneName = Path.GetFileName(outputPath);
+        // The real size of the file the Core made (a stat, off the UI thread). A file that cannot be read shows no size, not an error.
+        var size = await Task.Run(() => { try { return new FileInfo(outputPath).Length; } catch (IOException) { return -1L; } }).ConfigureAwait(true);
+        DoneSize = size >= 0 ? text.Size(size) : "";
+        _hasProgress = true;
+        ProgressValue = 1;
+        Raise(nameof(IsIndeterminate));
+        State = MainState.Done;
+    }
+
+    private void ClearResult()
+    {
+        _error = null;
+        _outputPath = null;
+        DoneName = DoneSize = "";
+        Raise(nameof(ErrorMessage));
+        Raise(nameof(ErrorCodeText));
+    }
+
+    /// <summary>The Worker's values are untrusted: clamped, never backwards, never more than ten a second, at least one a second while they move.</summary>
+    private void OnProgress(ProgressMessage frame)
+    {
+        if (State != MainState.Converting)
+        {
+            return;
+        }
+
+        var value = frame.Fraction ?? (frame.Bytes is { } bytes && _length > 0 ? (double)bytes / _length : (double?)null);
+        if (value is not { } raw || !double.IsFinite(raw))
+        {
+            return;
+        }
+
+        var fraction = Math.Clamp(raw, 0, 1);
+        var now = _clock.GetTimestamp();
+        var since = _clock.GetElapsedTime(_progressAt, now);
+        if (_hasProgress && (fraction <= _progress || since < MinProgressGap || ((int)(fraction * 100) == (int)(_progress * 100) && since < MaxProgressGap)))
+        {
+            return;
+        }
+
+        _progressAt = now;
+        _hasProgress = true;
+        ProgressValue = fraction;
+        Raise(nameof(IsIndeterminate));
+    }
+
+    /// <summary>Reports on the thread that made it (the window's), or at once when there is none (tests).</summary>
+    private sealed class UiProgress(MainViewModel owner) : IProgress<ProgressMessage>
+    {
+        private readonly SynchronizationContext? _context = SynchronizationContext.Current;
+
+        public void Report(ProgressMessage value)
+        {
+            if (_context is null)
+            {
+                owner.OnProgress(value);
+            }
+            else
+            {
+                _context.Post(static state => ((Action)state!)(), () => owner.OnProgress(value));
+            }
+        }
+    }
+
+    private string ErrorText(ErrorCode code)
+    {
+        var shown = Math.Min(_limits.MaxImageBytes, ConversionLimits.HardMaxImageBytes);
+        var limit = code switch
+        {
+            ErrorCode.Size => text.Size(shown),
+            ErrorCode.Pixels => (Math.Min(_limits.MaxPixels, ConversionLimits.HardMaxPixels) / 1_000_000).ToString(text.Culture),
+            ErrorCode.Mem => text.Size(Math.Min(_limits.WorkerMemoryBytes, ConversionLimits.HardMaxWorkerMemoryBytes)),
+            ErrorCode.Time => Math.Ceiling(_limits.TimeoutFor(_length).TotalMinutes).ToString(text.Culture),
+            _ => "",
+        };
+        return text.Format("error." + WireName(code), limit, SelectedTarget?.Label ?? "");
+    }
+
+    /// <summary>The name of a code in the catalogue. Written out: reading the attribute names would not survive trimming.</summary>
+    public static string WireName(ErrorCode code) => code switch
+    {
+        ErrorCode.Format => "E_FORMAT",
+        ErrorCode.Corrupt => "E_CORRUPT",
+        ErrorCode.Size => "E_SIZE",
+        ErrorCode.Pixels => "E_PIXELS",
+        ErrorCode.Count => "E_COUNT",
+        ErrorCode.Depth => "E_DEPTH",
+        ErrorCode.Mem => "E_MEM",
+        ErrorCode.Time => "E_TIME",
+        ErrorCode.Bomb => "E_BOMB",
+        ErrorCode.Complex => "E_COMPLEX",
+        ErrorCode.UnsupportedOption => "E_UNSUPPORTED_OPTION",
+        ErrorCode.NoCodec => "E_NO_CODEC",
+        ErrorCode.Sandbox => "E_SANDBOX",
+        ErrorCode.Protocol => "E_PROTOCOL",
+        ErrorCode.Crash => "E_CRASH",
+        ErrorCode.Cancelled => "E_CANCELLED",
+        _ => "E_IO",
+    };
+
+    private void Reset()
+    {
         Stop();
+        _path = null;
+        _stamp = null;
+        _length = 0;
+        ClearResult();
         _ready = false;
         _targets.Clear();
         Raise(nameof(HasTargets));
@@ -143,7 +495,11 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         SelectedTarget = null;
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        Stop();
+        _run?.Cancel();
+    }
 
     private void Stop()
     {
@@ -170,7 +526,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         }
         else if (info.Error == ErrorCode.Size)
         {
-            Message = text["card.error.size"];
+            Message = text.Format("card.error.size", text.Size(Math.Min(_limits.MaxImageBytes, ConversionLimits.HardMaxImageBytes)));
         }
         else if (info.Format is null)
         {

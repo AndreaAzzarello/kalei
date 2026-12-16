@@ -140,7 +140,7 @@ public sealed class MainViewModelTests
 
         await vm.LoadAsync("a.png");
 
-        Assert.Equal(("The file is too large.", 0, false), (vm.Message, vm.Targets.Count, vm.CanConvert));
+        Assert.Equal(("The file is too large (limit 2 GB).", 0, false), (vm.Message, vm.Targets.Count, vm.CanConvert));
     }
 
     [Fact]
