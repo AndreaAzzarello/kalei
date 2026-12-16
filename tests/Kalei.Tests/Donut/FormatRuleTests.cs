@@ -95,7 +95,7 @@ public sealed class FormatRuleTests
     }
 
     [Fact]
-    public void A_set_with_only_files_that_are_already_in_the_Format_and_cannot_convert_is_a_split()
+    public void Files_that_are_each_others_target_offer_both_and_files_with_nothing_in_common_split()
     {
         var onlyPng = new FileFormats("png", ["webp"]);
         var onlyWebp = new FileFormats("webp", ["png"]);

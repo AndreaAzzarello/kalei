@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 11, review and checks
+- Review (ponytail): accepted the rename of one test whose name described the wrong case; left as they are, on purpose, the lists exposed behind `IReadOnlyList` (nobody casts them, the hit-test reads only the count) and the 10,000-file test (checks the answer, cannot prove linear cost; no timer by the owner's rule).
+- Warm start on the PC, shipped App (trimmed, ReadyToRun) of `main` and of this branch, interleaved, 10 rounds: second frame median 475.9 ms on main, 481.2 ms on the branch (+5.3 ms, +1.1 %), under the limit (30 ms or 5 %). The App does not call Donut yet, and the trimmer leaves `Kalei.Donut.dll` out of both builds.
+- Build with warnings as errors, format check, both publishes with warnings as errors, whole suite 970 of 970.
+
 ## 2026-12-16 — Ticket 11, step 4: documents
 - Ticket 11: notes from the work (inputs as plain data, angle and edge conventions, gap in degrees and closed ring for one Slice, what is an exception and what a result, what is left to 12a, 12b and 14a). No other document changes: the TRD has no new dependency, the glossary terms (Slice, Face, Hub) are used as they are.
 
