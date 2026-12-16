@@ -102,6 +102,8 @@ public sealed class WindowLayoutTests
     public Task The_check_can_fail_so_that_a_pass_means_something() => HeadlessApp.RunAsync(async () =>
     {
         var (window, _) = await WindowFixture.OpenAsync(560, 200, "en", WindowFixture.Worst("en"));
+        window.GetVisualDescendants().OfType<ScrollViewer>().First().MaxHeight = 100; // less room than the content needs
+        window.UpdateLayout();
 
         var error = Assert.ThrowsAny<Exception>(() => AssertNothingClipped(window, "too small"));
 

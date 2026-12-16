@@ -91,11 +91,14 @@ public sealed class WindowBehaviourTests
     public Task Choosing_a_target_by_keyboard_changes_the_selection() => HeadlessApp.RunAsync(async () =>
     {
         var (window, model) = await WindowFixture.OpenAsync(560, 640, "en", WindowFixture.Plain());
-        var list = window.GetVisualDescendants().OfType<ListBox>().First();
-        list.Focus();
+        // The list itself is not a tab stop (its items are): a keyboard user arrives on the chosen item and the arrow keys move from there.
+        var chosen = window.GetVisualDescendants().OfType<ListBox>().First().GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsSelected);
+        chosen.Focus();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("jpg", model.SelectedTarget!.Format);
         window.Close();
