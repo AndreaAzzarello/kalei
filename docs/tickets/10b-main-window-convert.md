@@ -24,4 +24,5 @@ The user converts the file, sees progress, can cancel, and gets the result or a 
 - Dismiss returns to the card with the format still chosen and the focus on the target list; Convert another returns to the Drop zone ([app-flow](../app-flow.md) updated).
 - Disk full is `E_IO` (the Broker and the Worker both say it that way); its text fits every cause of `E_IO`.
 - Left out, by ticket: the pointer to Settings → Limits (24, 28); Open log folder (26); "change options" (Advanced panel); Batch (14b); the name-clash dialog (15); the Output folder is the Source's folder until 15 and 24.
-- To look at by eye on the main machine: the real selection of "Show in folder" in Explorer, the edge colours in both themes, the still bar with Windows "Reduce animations" on, a screen reader reading the progress, Done and the error (not tried here).
+- Closing the window during a conversion: the Worker dies with the App (the Job Object kills it when the App goes) and the next start's recovery removes the temp file and the journal entry (tested for the Worker in `ConversionRunnerTests`).
+- To look at by eye on the main machine: the real selection of "Show in folder" in Explorer (also from a slow network share), the edge colours in both themes, the still bar with Windows "Reduce animations" on, a screen reader reading the progress, Done and the error (not tried here).
