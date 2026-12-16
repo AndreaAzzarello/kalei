@@ -80,6 +80,18 @@ internal static class WriteBehaviours
                     await Task.Delay(50);
                 }
 
+            case "progress": // three fractions, then the result
+                foreach (var fraction in new[] { 0.25, 0.5, 0.75 })
+                {
+                    await FrameWriter.WriteAsync(toCore, new ProgressMessage { Fraction = fraction }, CancellationToken.None);
+                }
+
+                await FrameWriter.WriteAsync(toCore, new ResultMessage { OutputBytes = Bytes }, CancellationToken.None);
+                break;
+            case "cancellable": // one heartbeat, then waits for Cancel and ends (what a well-behaved Worker does)
+                await FrameWriter.WriteAsync(toCore, new ProgressMessage(), CancellationToken.None);
+                await reader.ReadAsync(CancellationToken.None);
+                break;
             case "crash": // ends before any final frame
                 break;
             case "readonly": // makes the Output read-only and hidden, then fails: the Core must still be able to remove it

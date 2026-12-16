@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 10b, step 1: progress through the runner, stamp of the Source, scripted Workers
+- `ConversionRunner` takes an optional `IProgress<ProgressMessage>` (default null, existing callers unchanged) and implements `IFileConverter` (the one method the window needs). `IFileInspector.Stamp` (length, last write, Format from the header) lets the window notice a changed Source before a Conversion; the Broker stays the authority. `IShellReveal` is the Core side of Show in folder.
+- FakeWorker: `write:progress` (three fractions, then the result) and `write:cancellable` (obeys Cancel). `ConversionRunnerTests` (real sandbox): success, Source hash unchanged, " (1)" name, E_IO, crash, Cancel obeyed and Cancel ignored (killed after the grace), no partial file or journal entry, no Worker left alive.
+
 ## 2026-12-16 — Ticket 10a, criterion 8: cold start of the real window on the VM
 - Reference VM (Windows 10 22H2 build 19045.6456, 2 vCPU, 4 GB, Defender on), App ReadyToRun, W7 method, 10 cold starts: **second frame median 958.4 ms (918.8 to 1,107.4) against 1,300 ms: met.** Complete start median 1,124.4 ms; first start after the copy 1,247.4 ms (ready 1,487.2). 0 failed starts, about 76 MB, clean-up exit 0.
 - Against W7 of 03c (968 ms) and #47 (1,122.7 ms): level with the spike window, no visible cost of the real view or the font. Longest phase `Main` to framework ready, about 390 ms (Avalonia initialisation): a pointer for later, no action now.
