@@ -106,6 +106,46 @@ public sealed class DonutFace
         return new DonutFace(DonutOutcome.Ready, slices, shape);
     }
 
+    /// <summary>
+    /// The index of the Slice under the point, or null over the Hub, in a gap, outside the ring, for a point that is not finite
+    /// and always when the Donut is not Ready. The point is relative to the centre, x to the right and y down (as on the screen).
+    /// The radius limits are half-open: the inner radius is in the ring, the outer one is outside. A Slice owns its start edge, not its end edge.
+    /// </summary>
+    public int? HitTest(double dx, double dy)
+    {
+        if (Outcome != DonutOutcome.Ready || !double.IsFinite(dx) || !double.IsFinite(dy))
+        {
+            return null;
+        }
+
+        var radius = Math.Sqrt((dx * dx) + (dy * dy)); // overflow gives infinity, which is outside
+        if (radius < Shape.InnerRadius || radius >= Shape.OuterRadius)
+        {
+            return null;
+        }
+
+        var n = Slices.Count;
+        var step = 360.0 / n;
+
+        // Clockwise from twelve, moved by half a Slice so that Slice 0 starts at 0 and every Slice is [i * step, (i + 1) * step).
+        var shifted = (Math.Atan2(dx, -dy) * (180 / Math.PI)) + (step / 2);
+        if (shifted < 0)
+        {
+            shifted += 360;
+        }
+        else if (shifted >= 360)
+        {
+            shifted -= 360;
+        }
+
+        var index = Math.Min((int)(shifted / step), n - 1);
+        var halfGap = EffectiveGap(n, Shape) / 2;
+
+        // Rounding can put a point on an edge a hair outside its Slice; with no gap that would be "no Slice", so the offset is held inside [0, step).
+        var offset = Math.Clamp(shifted - (index * step), 0, Math.BitDecrement(step));
+        return offset >= halfGap && offset < step - halfGap ? index : null;
+    }
+
     /// <summary>A closed ring (one Slice) has no gap: a cut at the top would look like a drawing fault.</summary>
     internal static double EffectiveGap(int slices, DonutShape shape) => slices == 1 ? 0 : shape.GapDegrees;
 }

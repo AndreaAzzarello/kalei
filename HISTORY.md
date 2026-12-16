@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 11, step 2: hit-test (criterion 2)
+- `DonutFace.HitTest(dx, dy)` returns the index or null. It divides the angle by the width of a Slice (no loop over Slices), so one Slice or none holds by construction; radius limits half-open (inner is in the ring, outer is outside); a Slice owns its start edge. Not Ready, NaN or infinite input: always null.
+- The property test (fixed seed, 10,000 points per Donut of 1 to 8 Slices) builds each point from the Slice's own centre and width (inside, in the gap, in the Hub, outside) and never asks `HitTest` for the answer. A second one puts points on the edge of two Slices with no gap and requires exactly one of the neighbours.
+- The edge test failed on the first version (red): with no gap, rounding gave an offset a hair below zero and the point was over no Slice. The offset is now held inside [0, step).
+
 ## 2026-12-16 — Ticket 11, step 1: layout of the Donut (criteria 1 and 3)
 - `Kalei.Donut`: `DonutShape` (radii and an angular gap, validated: finite, 0 < inner < outer, 0 <= gap < 45), `DonutFace.Layout(formats, shape)` and the outcomes Ready, NoTargets, TooManyTargets (more than 8: nothing laid out, no exception). Angles are clockwise from twelve; Slice 0 is centred at twelve; start and sweep already exclude the gap, so the control of 12a draws what the hit-test will use. One Slice is a closed ring (effective gap 0). Gap in degrees: neither the design brief nor app-flow define it.
 - Format ids are compared ordinal as the manifests give them (lower case): `PNG` and `png` are two formats; an empty or repeated id is an `ArgumentException`.
