@@ -133,7 +133,17 @@ public sealed partial class MainWindow : Window
         _lastState = state;
         if (target is not null)
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => target.Focus());
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                // The list is not a tab stop, its items are: focus the chosen one (the list was hidden, so its items may not exist yet).
+                if (target is ListBox list)
+                {
+                    list.UpdateLayout();
+                    target = (Model?.SelectedTarget is { } chosen ? list.ContainerFromItem(chosen) : null) as Control ?? list;
+                }
+
+                target.Focus();
+            });
         }
     }
 

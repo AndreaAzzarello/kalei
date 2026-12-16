@@ -202,14 +202,15 @@
         </StackPanel>
 
         <!-- Done: check, "Converted", the name and the real size of the Output, the two actions. -->
-        <StackPanel IsVisible="{Binding IsDone}" Spacing="16">
+        <StackPanel IsVisible="{Binding IsDone}" Spacing="12">
           <StackPanel Orientation="Horizontal" Spacing="12">
             <Path Classes="glyph" Width="28" Height="28" StrokeThickness="2.25" Data="M5,12.5 L10,17.5 L19,7" />
             <TextBlock Text="{Binding StatusText}" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" />
           </StackPanel>
-          <StackPanel Spacing="4">
+          <StackPanel Spacing="2">
             <TextBlock Text="{Binding SavedAsLabel}" Foreground="{DynamicResource MutedBrush}" />
-            <TextBlock Text="{Binding DoneName}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding DoneName}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding DoneName}" />
             <TextBlock Text="{Binding DoneSize}" Foreground="{DynamicResource MutedBrush}" />
           </StackPanel>
           <WrapPanel HorizontalAlignment="Right">
