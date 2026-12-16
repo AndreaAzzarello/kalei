@@ -23,6 +23,24 @@ public sealed class SessionTests
     private static readonly PreviewMessage s_smallPreview = new() { Source = 1, MaxSize = 16 };
     private static readonly CanaryMessage s_canary = new() { LocalPort = 50000 };
 
+    // A test that does not prove time keeps the watchdog out of the way: on a loaded runner a Worker may need longer than the short
+    // in-process times to write its first frame, and the verdict of the test must not depend on how fast the machine is.
+    private static readonly TimeSpan s_far = TimeSpan.FromSeconds(60);
+
+    private static readonly WatchdogTimes s_noWatchdog = new() { Hello = s_far, Heartbeat = s_far, CancelGrace = s_far, FinalGrace = s_far };
+
+    // A test that proves one watchdog shortens only that one; the others stay far, so the verdict cannot come from the wrong timer.
+    private static WatchdogTimes OnlyShort(Transport transport, ProtocolReason reason)
+    {
+        var shortTimes = TestLaunchers.Times(transport);
+        return reason switch
+        {
+            ProtocolReason.HelloTimeout => s_noWatchdog with { Hello = shortTimes.Hello },
+            ProtocolReason.Heartbeat => s_noWatchdog with { Heartbeat = shortTimes.Heartbeat },
+            _ => s_noWatchdog, // the request's own timeout is the short one
+        };
+    }
+
     public static TheoryData<Transport> Both() => new() { Transport.InProcess, Transport.Process };
 
     private static async Task<(RequestOutcome Outcome, ListLog Log, ITestLauncher Launcher)> RunAsync(
@@ -31,7 +49,7 @@ public sealed class SessionTests
     {
         var launcher = TestLaunchers.For(transport, behaviour);
         var log = new ListLog();
-        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), log, times ?? TestLaunchers.Times(transport));
+        var session = new WorkerSession(launcher, Kalei.FakeWorker.FakeCatalog.Create(), log, times ?? s_noWatchdog);
         var options = new RequestOptions { Timeout = timeout ?? TimeSpan.FromSeconds(30), SourceSize = sourceSize };
         var outcome = await session.RunAsync(request, options, progress, cancelSource?.Token ?? TestContext.Current.CancellationToken);
         return (outcome, log, launcher);
@@ -179,12 +197,10 @@ public sealed class SessionTests
     [MemberData(nameof(Failures))]
     public async Task InProcess_Violation_EndsTheWorkerWithTheCodeAndTheReason(string behaviour, string request, ErrorCode code, ProtocolReason reason)
     {
-        // Only the three timing cases depend on the watchdog; for every other violation the verdict comes from a frame, so the watchdog
-        // is out of the way (on a loaded CI runner the Worker may need longer than the short in-process times to write its first frame).
-        var timing = reason is ProtocolReason.HelloTimeout or ProtocolReason.Heartbeat or ProtocolReason.Timeout;
+        // Only the three timing cases depend on a timer, and each shortens only its own (OnlyShort); every other verdict comes from a frame.
         var (outcome, log, launcher) = await RunAsync(Transport.InProcess, behaviour, RequestFor(request),
             sourceSize: 1000, timeout: request == "timeout" ? TimeSpan.FromMilliseconds(400) : null,
-            times: timing ? null : new WatchdogTimes { Hello = TimeSpan.FromSeconds(60), Heartbeat = TimeSpan.FromSeconds(60), CancelGrace = TimeSpan.FromSeconds(60), FinalGrace = TimeSpan.FromSeconds(60) });
+            times: OnlyShort(Transport.InProcess, reason));
 
         Assert.Equal(code, outcome.Error);
         Assert.Equal(reason, outcome.Reason);
@@ -198,10 +214,9 @@ public sealed class SessionTests
     [MemberData(nameof(Failures))]
     public async Task Process_Violation_EndsTheWorkerWithTheCodeAndTheReason(string behaviour, string request, ErrorCode code, ProtocolReason reason)
     {
-        var timing = reason is ProtocolReason.HelloTimeout or ProtocolReason.Heartbeat or ProtocolReason.Timeout;
         var (outcome, log, launcher) = await RunAsync(Transport.Process, behaviour, RequestFor(request),
             sourceSize: 1000, timeout: request == "timeout" ? TimeSpan.FromMilliseconds(1500) : null,
-            times: timing ? null : new WatchdogTimes { Hello = TimeSpan.FromSeconds(60), Heartbeat = TimeSpan.FromSeconds(60), CancelGrace = TimeSpan.FromSeconds(60), FinalGrace = TimeSpan.FromSeconds(60) });
+            times: OnlyShort(Transport.Process, reason));
 
         Assert.Equal(code, outcome.Error);
         Assert.Equal(reason, outcome.Reason);
@@ -234,7 +249,7 @@ public sealed class SessionTests
         cancel.CancelAfter(TimeSpan.FromMilliseconds(400));
         var started = System.Diagnostics.Stopwatch.StartNew();
 
-        var (outcome, _, launcher) = await RunAsync(transport, "Heartbeats", FrameTests.ConvertSample(), cancelSource: cancel);
+        var (outcome, _, launcher) = await RunAsync(transport, "Heartbeats", FrameTests.ConvertSample(), cancelSource: cancel, times: s_noWatchdog with { CancelGrace = TestLaunchers.Times(transport).CancelGrace });
 
         Assert.Equal(ErrorCode.Cancelled, outcome.Error);
         Assert.True(started.Elapsed < TimeSpan.FromSeconds(10));
@@ -338,7 +353,7 @@ public sealed class SessionTests
     public async Task AnHonestErrorOfAWorkerThatHitTheMemoryCapIsEMem(string behaviour, WorkerEndCause cause, ErrorCode? expected)
     {
         var session = new WorkerSession(new CausedLauncher(TestLaunchers.For(Transport.InProcess, behaviour), cause), Kalei.FakeWorker.FakeCatalog.Create(),
-            new ListLog(), TestLaunchers.Times(Transport.InProcess));
+            new ListLog(), s_noWatchdog);
 
         var outcome = await session.RunAsync(s_probe, new RequestOptions { Timeout = TimeSpan.FromSeconds(5) }, null, TestContext.Current.CancellationToken);
 

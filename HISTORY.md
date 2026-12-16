@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — SessionTests no longer depend on short watchdogs
+- `Canary_Normal_ReturnsTheCanaryResult(InProcess)` failed on the CI of main after #75 (6.9 s, `SessionTests.cs:92`), and `Preview_Normal` had failed once before: the in-process watchdog (Hello 1 s, heartbeat 500 ms) fired on a loaded runner before the scripted Worker wrote its first frame.
+- Every test now runs with the watchdogs far away (60 s); a test that proves a timer shortens only that one (`OnlyShort`: Hello, Heartbeat, or the request's own timeout), and the cancel-grace test shortens only `CancelGrace`. The memory-cap test no longer uses the short times either. No test code outside `SessionTests` changed.
+- Checked: the class five times in a row (95 of 95 each) and the whole suite five times in a row (867 of 867 each), locally. Not reproduced under a deliberately loaded machine.
+
 ## 2026-12-15 — Ticket 10a, closing fixes after the review
 - CI: the Worker is published into `publish/app/worker` and the smoke steps use that path (the clean-up command works on `worker\`). `PublishedAppTests` now writes `kalei.portable` (data under its own folder, never the real one), publishes the Worker into `worker\` and asserts the clean-up exit code 0.
 - Cancelling a load while the Worker is silent: tested with the real `FileInspector` (remove, and a second drop); no exception reaches the window and the Worker ends. No change needed.
