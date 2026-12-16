@@ -44,14 +44,10 @@ public sealed class ScreenshotTests
     });
 
     /// <summary>Ticket 10b: Idle, Converting, Cancelling, Done and Error in both languages (light, 560x640).</summary>
-    [Theory]
-    [InlineData("en")]
-    [InlineData("it")]
-    public Task Convert_shots(string language) => HeadlessApp.RunAsync(async () =>
+    [Fact]
+    public Task Convert_shots() => HeadlessApp.RunAsync(async () =>
     {
-        // KALEI_SHOTS_LANGUAGE picks one language: the two runs are made one after the other (in one process they overlapped and lost frames).
-        if (Environment.GetEnvironmentVariable("KALEI_SHOTS") is not { Length: > 0 } folder
-            || (Environment.GetEnvironmentVariable("KALEI_SHOTS_LANGUAGE") is { Length: > 0 } only && only != language))
+        if (Environment.GetEnvironmentVariable("KALEI_SHOTS") is not { Length: > 0 } folder)
         {
             return;
         }
@@ -59,6 +55,7 @@ public sealed class ScreenshotTests
         Directory.CreateDirectory(folder);
         var output = Path.Combine(Directory.CreateTempSubdirectory("kalei-shot-").FullName, "holiday.webp");
         File.WriteAllBytes(output, new byte[1_153_434]);
+        foreach (var language in (string[])["en", "it"])
         {
             foreach (var state in (string[])["idle", "converting", "cancelling", "done", "error"])
             {

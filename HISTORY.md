@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 10b, final review: the window tests did not run to the end
+- **The window tests of 10a and 10b verified nothing.** `HeadlessApp.RunAsync(Func<Task>)` returned as soon as the body reached its first await, so every window test passed whatever it asserted (an `Assert.Fail` as the first line passed). The helper now awaits the body; `HeadlessAppTests` fail on the old helper and pass on the new one (failure before and after an await, body finished, value form). No other helper of the suite has the defect (searched: `async void`, `Dispatcher.Post`, `Dispatch`, `Func<Task>`, fire-and-forget).
+- With the tests real, 7 failed. Product: the Done state was taller than the minimum window (content 345 against 336 at 480x440; the output name now stops at two lines with a tooltip and the spacing is tighter, the 3 sizes in both languages fit) and after Dismiss the focus request went to the list, which is not a tab stop (it now goes to the chosen format). Tests of 10a that only passed because nothing ran: the keyboard test focused the list (it focuses the chosen item now, the arrow keys then move the choice) and "the check can fail" asked for a window smaller than its own minimum (it limits the room of the scroll area instead).
+- Found by the advisor: the Source re-check never ran in the shipped App, because `LateInspector` gave no stamp and the interface had a default body that returned null. The default is gone (the compiler lists every implementer), `LateInspector.Stamp` is wired, `SourceStampTests` cover a rewrite, a touch, a Format change and a missing file. The size read of Done also tolerates access errors.
+- Issue #79: tests with a real sandbox Worker fail now and then in the full suite.
+
 ## 2026-12-16 — StartupMarks table and the window tests
 - The CI of #78 failed once in `StartupMarksTests.The_report_is_one_JSON_line_of_times_with_no_path_in_it`: every window a test opens adds three marks and the table holds 16, so with the new window tests of 10b the test's own mark could be dropped. `StartupMarks.Reset()` (tests only) clears the table first; the shipped App never calls it.
 - Seen twice and not touched by this ticket: `LoaderWhitelistTests.A_valid_file_of_a_loader_that_is_not_on_the_list_is_refused(ppm)` fails now and then on a loaded machine (a real Worker in the sandbox, 4 s); passes on a rerun.
