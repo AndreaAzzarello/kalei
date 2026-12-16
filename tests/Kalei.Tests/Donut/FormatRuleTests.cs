@@ -138,10 +138,11 @@ public sealed class FormatRuleTests
     [Fact]
     public void Ten_thousand_files_are_answered_in_one_pass()
     {
+        FileFormats[] kinds = [Real("png"), Real("jpg")];
         var files = new List<FileFormats>();
         for (var i = 0; i < 10_000; i++)
         {
-            files.Add(i % 2 == 0 ? Real("png") : Real("jpg"));
+            files.Add(kinds[i % 2]);
         }
 
         var offer = FormatRule.For(files, Order);
