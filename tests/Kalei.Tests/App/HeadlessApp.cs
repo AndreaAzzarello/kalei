@@ -15,5 +15,9 @@ public static class HeadlessApp
     /// <summary>Runs <paramref name="work"/> on the UI thread of the headless session.</summary>
     public static Task<T> RunAsync<T>(Func<Task<T>> work) => Session.Value.Dispatch(work, TestContext.Current.CancellationToken);
 
-    public static Task RunAsync(Func<Task> work) => Session.Value.Dispatch(work, TestContext.Current.CancellationToken);
+    public static Task RunAsync(Func<Task> work) => Session.Value.Dispatch(async () =>
+    {
+        await work();
+        return 0;
+    }, TestContext.Current.CancellationToken);
 }
