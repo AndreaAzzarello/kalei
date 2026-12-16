@@ -40,6 +40,7 @@ public sealed class StartupMarksTests : IDisposable
         var file = _root.Combine("SecretClientFolder", "marks.jsonl");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         StartupMarks.OutputFile = file;
+        StartupMarks.Reset(); // the windows other tests open fill the table of 16 marks
         StartupMarks.Mark("testmark");
 
         Assert.True(StartupMarks.WriteReport("shipped"));

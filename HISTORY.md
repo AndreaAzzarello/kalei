@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — StartupMarks table and the window tests
+- The CI of #78 failed once in `StartupMarksTests.The_report_is_one_JSON_line_of_times_with_no_path_in_it`: every window a test opens adds three marks and the table holds 16, so with the new window tests of 10b the test's own mark could be dropped. `StartupMarks.Reset()` (tests only) clears the table first; the shipped App never calls it.
+- Seen twice and not touched by this ticket: `LoaderWhitelistTests.A_valid_file_of_a_loader_that_is_not_on_the_list_is_refused(ppm)` fails now and then on a loaded machine (a real Worker in the sandbox, 4 s); passes on a rerun.
+
 ## 2026-12-16 — Ticket 10b, review fixes and the warm start
 - Review (ponytail): an unexpected exception from the Core now ends in Error (E_CRASH, no path shown) instead of leaving the window in Converting; Retry shares the Convert handler. Test added.
 - Warm start on the PC, shipped App (ReadyToRun) of `main` and of this branch, interleaved, 3 rounds of 11 starts with `tests/startup-kit/avvia.ps1 -DryRun`: second frame median 516.9 ms on main and 525.0 ms with 10b (+8.1 ms, +1.6 %; round medians 540.3/516.0/506.7 against 554.6/518.7/509.5). Under the limit set for this ticket (30 ms or 5 %), so the panels stay built with the window. Warm figures, not the cold criterion of 10a.

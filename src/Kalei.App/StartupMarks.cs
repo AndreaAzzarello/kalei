@@ -36,6 +36,9 @@ public static class StartupMarks
         }
     }
 
+    /// <summary>Forgets the marks so far. For tests only: every window a test opens adds three, and the table holds 16.</summary>
+    public static void Reset() => Interlocked.Exchange(ref s_count, 0);
+
     /// <summary>The file named after <c>--startup-marks</c>, or null if the arguments are anything else.</summary>
     public static string? FileFrom(string[] args) => args is [Argument, { Length: > 0 } file] ? file : null;
 
