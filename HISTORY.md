@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 11, step 4: documents
+- Ticket 11: notes from the work (inputs as plain data, angle and edge conventions, gap in degrees and closed ring for one Slice, what is an exception and what a result, what is left to 12a, 12b and 14a). No other document changes: the TRD has no new dependency, the glossary terms (Slice, Face, Hub) are used as they are.
+
 ## 2026-12-16 — Ticket 11, step 3: the Format rule for a Batch (criterion 4)
 - `FormatRule.For(files, faceOrder)` and `Skipped(files, chosen)` (the library has no reference to Core: a file is its Source id plus its target list, which the caller takes from `TargetFormats.For`; files are named by position, never by name or path). Per Format a file converts (it is in its targets), is already in it (Source is the Format and it is not in its targets: skipped) or makes the Format invalid. Offered: no file invalid and at least one converts, in face order; none left is the `SplitBatch` result. TXT to TXT needs no special case: the pair is in the manifest.
 - One pass over the files (counts per Format), no loop over file pairs; the test runs 10,000 files with no timer. Ids compared ordinal (`PNG` and `png` stay two Formats, tested). No file, a repeated or empty id (in targets or in the face order), a null list: exception (a mistake of the caller). `Skipped` for a Format that is not offered: exception.
