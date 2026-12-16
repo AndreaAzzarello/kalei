@@ -89,6 +89,14 @@ The tickets are in [tickets/README.md](tickets/README.md).
 ## Results
 Measured or read results, newest first. A row not listed here is still open.
 
+### W7 — the real window, cold on the reference VM (ticket 10a, run 2026-12-16)
+**W7 passes: median of 10 cold starts at the second frame 958.4 ms (min 918.8, max 1,107.4) against 1,300 ms.** Machine: the reference VM (Windows 10 Pro 22H2 build 19045.6456, 2 vCPU, 4 GB, Defender real-time on), App as it ships (self-contained, trimmed, ReadyToRun), kit `tests/startup-kit/`, method W7 (reboot, 150 s settle, one start; uptime 150-151 s, one at 272 s). 0 failed starts, peak working set about 76 MB, 38 assemblies, clean-up `--remove-sandbox` exit 0.
+- **Complete start** (`ready`: journal recovery, manifests, sandbox): median 1,124.4 ms (1,071.9 to 1,286.9). **First start after the copy** (new files, Defender): second frame 1,247.4 ms, ready 1,487.2 ms; also under 1,300 at the second frame.
+- **Phases, median in ms from process creation**: runtime 208.9, `Main` 294.8, framework ready 688.8, window created 781.7, opened 860.4, first frame 860.7, second frame 958.4, ready 1,124.4.
+- **Against the earlier W7 runs on the same VM** (spike window, ReadyToRun + trimming): 968 ms in ticket 03c (variant a, 925 to 993) and 1,122.7 ms in #47 (1,020.8 to 1,614.8). The real window, with the logotype font and the whole view, is level with the spike's 03c median and 164 ms under #47's; the 80 ms the warm PC showed over the spike (last section of these results) is not visible here, inside the spread. The font risk recorded on 2026-11-12 did not materialise.
+- **Longest phase: `Main` to framework ready, about 390 ms (Avalonia initialisation)**, 41% of the second frame. A pointer for a future optimisation (03c: software rendering took about 150 ms off the spike); no action now, the threshold holds with 342 ms of headroom.
+- Raw report not committed (no agreed folder for VM results); the figures above are the sanitised report.
+
 ### Images Module core (ticket 09a, run 2026-12-15)
 Windows 11 PC, Defender on, real launcher (AppContainer + Job Object), the Worker with libvips; every Output read back by WIC (PNG, JPG, TIFF, GIF) or SkiaSharp (WebP).
 - **Criterion 5 (250 MP).** A solid 15,811 x 15,811 picture (249,987,721 px, the largest square under the default), default Worker memory 2 GB: PNG to WebP 5.9 s, PNG to JPG 0.6 s, PNG to TIFF 0.5 s, TIFF to PNG 0.6 s (limit of the table: 2 min). The Limits table does not change. Smallest memory cap measured: WebP between 1 GB (`E_MEM`, clean) and 1.5 GB (it holds the whole picture); JPG, PNG and TIFF 256 MB. A solid picture is the easy case for time; memory was measured on a solid picture only; a photograph or a 16-bit source may need more (not measured). A 250 MP PNG cut at 95% gives `E_CORRUPT`, not `E_MEM`.
