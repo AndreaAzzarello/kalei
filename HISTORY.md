@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 11, step 1: layout of the Donut (criteria 1 and 3)
+- `Kalei.Donut`: `DonutShape` (radii and an angular gap, validated: finite, 0 < inner < outer, 0 <= gap < 45), `DonutFace.Layout(formats, shape)` and the outcomes Ready, NoTargets, TooManyTargets (more than 8: nothing laid out, no exception). Angles are clockwise from twelve; Slice 0 is centred at twelve; start and sweep already exclude the gap, so the control of 12a draws what the hit-test will use. One Slice is a closed ring (effective gap 0). Gap in degrees: neither the design brief nor app-flow define it.
+- Format ids are compared ordinal as the manifests give them (lower case): `PNG` and `png` are two formats; an empty or repeated id is an `ArgumentException`.
+- Tests first: the test class did not compile before the types existed (red), 29 pass after.
+
 ## 2026-12-16 — Ticket 10b, final review: the window tests did not run to the end
 - **The window tests of 10a and 10b verified nothing.** `HeadlessApp.RunAsync(Func<Task>)` returned as soon as the body reached its first await, so every window test passed whatever it asserted (an `Assert.Fail` as the first line passed). The helper now awaits the body; `HeadlessAppTests` fail on the old helper and pass on the new one (failure before and after an await, body finished, value form). No other helper of the suite has the defect (searched: `async void`, `Dispatcher.Post`, `Dispatch`, `Func<Task>`, fire-and-forget).
 - With the tests real, 7 failed. Product: the Done state was taller than the minimum window (content 345 against 336 at 480x440; the output name now stops at two lines with a tooltip and the spacing is tighter, the 3 sizes in both languages fit) and after Dismiss the focus request went to the list, which is not a tab stop (it now goes to the chosen format). Tests of 10a that only passed because nothing ran: the keyboard test focused the list (it focuses the chosen item now, the arrow keys then move the choice) and "the check can fail" asked for a window smaller than its own minimum (it limits the room of the scroll area instead).
