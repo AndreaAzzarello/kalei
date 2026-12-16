@@ -484,6 +484,8 @@ public sealed class ConvertViewModelTests : IDisposable
 
     private sealed class OversizedInspector : IFileInspector
     {
+        public SourceStamp? Stamp(string path) => null;
+
         public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) =>
             Task.FromResult(new InspectedFile { Name = "big.png", Length = 3L * 1024 * 1024 * 1024, Format = "png", Category = "image", Error = ErrorCode.Size });
     }

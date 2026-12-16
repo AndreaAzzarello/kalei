@@ -18,6 +18,8 @@ public sealed class StartupOnWindowTests : IDisposable
 
     private sealed class CountingInspector : IFileInspector
     {
+        public SourceStamp? Stamp(string path) => null;
+
         public int Calls;
 
         public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken)

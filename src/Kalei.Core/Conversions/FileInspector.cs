@@ -45,7 +45,7 @@ public interface IFileInspector
     Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken);
 
     /// <summary>Length, last write and Format from the header (blocking file read: call it off the UI thread). Null if the file cannot be read.</summary>
-    SourceStamp? Stamp(string path) => null;
+    SourceStamp? Stamp(string path);
 }
 
 /// <summary>

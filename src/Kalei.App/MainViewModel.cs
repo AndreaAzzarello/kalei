@@ -390,7 +390,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         _outputPath = outputPath;
         DoneName = Path.GetFileName(outputPath);
         // The real size of the file the Core made (a stat, off the UI thread). A file that cannot be read shows no size, not an error.
-        var size = await Task.Run(() => { try { return new FileInfo(outputPath).Length; } catch (IOException) { return -1L; } }).ConfigureAwait(true);
+        var size = await Task.Run(() => { try { return new FileInfo(outputPath).Length; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return -1L; } }).ConfigureAwait(true);
         DoneSize = size >= 0 ? text.Size(size) : "";
         _hasProgress = true;
         ProgressValue = 1;

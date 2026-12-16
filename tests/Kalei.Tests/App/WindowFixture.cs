@@ -17,6 +17,8 @@ internal static class WindowFixture
 
     private sealed class FixedInspector(InspectedFile file) : IFileInspector
     {
+        public SourceStamp? Stamp(string path) => null;
+
         public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) => Task.FromResult(file);
     }
 

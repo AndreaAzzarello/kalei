@@ -66,6 +66,9 @@ public sealed class App : Application
     {
         public async Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) =>
             await create((await ready.ConfigureAwait(false)).Catalog).InspectAsync(path, cancellationToken).ConfigureAwait(false);
+
+        // The stamp needs no catalog: the window compares two of them before a Conversion (no default body in the interface, so this cannot be forgotten).
+        public SourceStamp? Stamp(string path) => FileInspector.ReadStamp(path);
     }
 
     /// <summary>Builds the runner on the first Convert, so nothing about a Conversion is loaded at start-up.</summary>
