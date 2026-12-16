@@ -12,6 +12,8 @@ public sealed partial class MainWindow : Window
 {
     private readonly AccentTransition? _accent;
     private readonly Action? _firstFramesDone;
+    private readonly Func<bool> _animations = () => true;
+    private MainState _lastState;
     private bool _started;
 
     // The designer and the headless tests build the window with no ViewModel; the real one always has it.
@@ -26,6 +28,7 @@ public sealed partial class MainWindow : Window
     {
         DataContext = viewModel;
         _firstFramesDone = firstFramesDone;
+        _animations = animationsEnabled;
         _accent = new AccentTransition((SolidColorBrush)Application.Current!.Resources["AccentBrush"]!, Bloom, animationsEnabled);
         DragDrop.AddDropHandler(DropZone, OnDrop);
         DragDrop.AddDragOverHandler(DropZone, OnDragOver);
@@ -33,9 +36,17 @@ public sealed partial class MainWindow : Window
         DragDrop.AddDragLeaveHandler(DropZone, (_, _) => DropEdge.StrokeThickness = 2);
         viewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.Category))
+            switch (e.PropertyName)
             {
-                _ = ApplyAccentAsync();
+                case nameof(MainViewModel.Category):
+                    _ = ApplyAccentAsync();
+                    break;
+                case nameof(MainViewModel.State):
+                    OnStateChanged(viewModel.State);
+                    break;
+                case nameof(MainViewModel.ProgressValue) or nameof(MainViewModel.IsIndeterminate):
+                    UpdateProgress();
+                    break;
             }
         };
         ActualThemeVariantChanged += (_, _) => _ = ApplyAccentAsync();
@@ -87,7 +98,58 @@ public sealed partial class MainWindow : Window
         Position = new PixelPoint(x, y);
     }
 
-    private void ApplyOnAccent() => ((SolidColorBrush)Application.Current!.Resources["OnAccentBrush"]!).Color = Palette.OnAccent(IsDark);
+    private void ApplyOnAccent()
+    {
+        ((SolidColorBrush)Application.Current!.Resources["OnAccentBrush"]!).Color = Palette.OnAccent(IsDark);
+        ((SolidColorBrush)Application.Current!.Resources["ErrorBrush"]!).Color = Palette.Error(IsDark);
+    }
+
+    /// <summary>The edge changes at once and never animates, so "Reduce animations" is honoured by construction.</summary>
+    private void OnStateChanged(MainState state)
+    {
+        EdgeBorder.BorderBrush = Model?.Edge switch
+        {
+            EdgeSignal.Done => (IBrush)Application.Current!.Resources["AccentBrush"]!,
+            EdgeSignal.Error => (IBrush)Application.Current!.Resources["ErrorBrush"]!,
+            _ => Brushes.Transparent,
+        };
+        UpdateProgress();
+        if (state == MainState.Done)
+        {
+            _ = _accent?.TurnAsync();
+        }
+
+        // Keyboard and screen-reader users must find themselves on the next thing to do.
+        Control? target = state switch
+        {
+            MainState.Converting => CancelButton,
+            MainState.Done => ShowFolderButton,
+            MainState.Error => RetryButton,
+            MainState.Empty when _lastState is MainState.Done or MainState.Converting or MainState.Cancelling => ChooseButton,
+            MainState.TargetChosen or MainState.FileDropped when _lastState == MainState.Error => TargetList,
+            MainState.TargetChosen when _lastState is MainState.Converting or MainState.Cancelling => ConvertButton,
+            _ => null,
+        };
+        _lastState = state;
+        if (target is not null)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => target.Focus());
+        }
+    }
+
+    /// <summary>With "Reduce animations" on there is no moving bar: a still, dimmed full bar and the words say "working".</summary>
+    private void UpdateProgress()
+    {
+        if (Model is not { } model)
+        {
+            return;
+        }
+
+        var moving = _animations();
+        Bar.IsIndeterminate = model.IsIndeterminate && moving;
+        Bar.Value = model.IsIndeterminate ? (moving ? 0 : 100) : model.ProgressValue * 100;
+        Bar.Opacity = model.IsIndeterminate && !moving ? 0.4 : 1;
+    }
 
     private async Task ApplyAccentAsync()
     {
@@ -128,5 +190,29 @@ public sealed partial class MainWindow : Window
     {
         Model?.Remove();
         ChooseButton.Focus();
+    }
+
+    private async void OnConvertClick(object? sender, RoutedEventArgs e)
+    {
+        if (Model is { } model)
+        {
+            await model.ConvertAsync();
+        }
+    }
+
+    private void OnCancelClick(object? sender, RoutedEventArgs e) => Model?.Cancel();
+
+    private void OnShowInFolderClick(object? sender, RoutedEventArgs e) => Model?.ShowInFolder();
+
+    private void OnConvertAnotherClick(object? sender, RoutedEventArgs e) => Model?.ConvertAnother();
+
+    private void OnDismissClick(object? sender, RoutedEventArgs e) => Model?.Dismiss();
+
+    private async void OnRetryClick(object? sender, RoutedEventArgs e)
+    {
+        if (Model is { } model)
+        {
+            await model.ConvertAsync();
+        }
     }
 }

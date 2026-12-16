@@ -55,6 +55,49 @@ public sealed class WindowLayoutTests
         window.Close();
     });
 
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public Task Converting_Done_and_Error_fit(string language, double width, double height) => HeadlessApp.RunAsync(async () =>
+    {
+        // The worst case: the 200-character name on the card, and the longest error text of the language.
+        foreach (var (state, answer) in new[]
+        {
+            (MainState.Converting, (Kalei.Core.Conversions.ConversionResult?)null),
+            (MainState.Done, new Kalei.Core.Conversions.ConversionResult { OutputPath = LongOutput() }),
+            (MainState.Error, new Kalei.Core.Conversions.ConversionResult { Error = Kalei.Core.Ipc.ErrorCode.Io }),
+        })
+        {
+            var converter = new WindowFixture.ManualConverter();
+            var (window, model) = await WindowFixture.OpenAsync(width, height, language, WindowFixture.Worst(language), converter: converter);
+            var running = model.ConvertAsync();
+            await converter.Called;
+            if (answer is not null)
+            {
+                converter.Answer.SetResult(answer);
+                await running;
+            }
+
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(state, model.State);
+            AssertNothingClipped(window, $"{state} {language} {width}x{height}");
+            if (answer is null)
+            {
+                converter.Answer.SetResult(new Kalei.Core.Conversions.ConversionResult { Error = Kalei.Core.Ipc.ErrorCode.Cancelled });
+                await running;
+            }
+
+            window.Close();
+        }
+    });
+
+    private static string LongOutput()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("kalei-win-").FullName, new string('x', 196) + ".webp");
+        File.WriteAllBytes(path, new byte[1_572_864]);
+        return path;
+    }
+
     [Fact]
     public Task The_check_can_fail_so_that_a_pass_means_something() => HeadlessApp.RunAsync(async () =>
     {

@@ -98,6 +98,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     [
         nameof(IsEmpty), nameof(HasFile), nameof(IsIdle), nameof(IsConverting), nameof(IsCancelling), nameof(IsDone), nameof(IsError),
         nameof(IsBusy), nameof(TargetsVisible), nameof(CanConvert), nameof(CanCancel), nameof(Edge), nameof(StatusText),
+        nameof(PoliteAnnouncement), nameof(AssertiveAnnouncement),
     ];
 
     public bool IsEmpty => State == MainState.Empty;
@@ -144,9 +145,20 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         _ => "",
     };
 
-    public string DoneName { get => _doneName; private set => Set(ref _doneName, value); }
+    /// <summary>Said by a screen reader (polite): the progress states and Done with the name and size. Empty otherwise.</summary>
+    public string PoliteAnnouncement => State switch
+    {
+        MainState.Converting or MainState.Cancelling => StatusText,
+        MainState.Done => $"{StatusText}. {DoneName}. {DoneSize}",
+        _ => "",
+    };
 
-    public string DoneSize { get => _doneSize; private set => Set(ref _doneSize, value); }
+    /// <summary>Said at once (assertive): the error and its code.</summary>
+    public string AssertiveAnnouncement => State == MainState.Error ? $"{StatusText}. {ErrorMessage} {ErrorCodeText}" : "";
+
+    public string DoneName { get => _doneName; private set { Set(ref _doneName, value); Raise(nameof(PoliteAnnouncement)); } }
+
+    public string DoneSize { get => _doneSize; private set { Set(ref _doneSize, value); Raise(nameof(PoliteAnnouncement)); } }
 
     /// <summary>The plain-language message of the error, from its code alone (never from the Worker, never a path).</summary>
     public string ErrorMessage => _error is { } code ? ErrorText(code) : "";
