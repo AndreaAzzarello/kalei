@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 11, step 3: the Format rule for a Batch (criterion 4)
+- `FormatRule.For(files, faceOrder)` and `Skipped(files, chosen)` (the library has no reference to Core: a file is its Source id plus its target list, which the caller takes from `TargetFormats.For`; files are named by position, never by name or path). Per Format a file converts (it is in its targets), is already in it (Source is the Format and it is not in its targets: skipped) or makes the Format invalid. Offered: no file invalid and at least one converts, in face order; none left is the `SplitBatch` result. TXT to TXT needs no special case: the pair is in the manifest.
+- One pass over the files (counts per Format), no loop over file pairs; the test runs 10,000 files with no timer. Ids compared ordinal (`PNG` and `png` stay two Formats, tested). No file, a repeated or empty id (in targets or in the face order), a null list: exception (a mistake of the caller). `Skipped` for a Format that is not offered: exception.
+- Tests first (build failed, then 12 green); the PNG expectation comes from the real manifests, not a number. Whole Donut suite: 51 tests in under 1 s.
+
 ## 2026-12-16 — Ticket 11, step 2: hit-test (criterion 2)
 - `DonutFace.HitTest(dx, dy)` returns the index or null. It divides the angle by the width of a Slice (no loop over Slices), so one Slice or none holds by construction; radius limits half-open (inner is in the ring, outer is outside); a Slice owns its start edge. Not Ready, NaN or infinite input: always null.
 - The property test (fixed seed, 10,000 points per Donut of 1 to 8 Slices) builds each point from the Slice's own centre and width (inside, in the gap, in the Hub, outside) and never asks `HitTest` for the answer. A second one puts points on the edge of two Slices with no gap and requires exactly one of the neighbours.
