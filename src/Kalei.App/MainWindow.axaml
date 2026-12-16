@@ -231,7 +231,7 @@
           </StackPanel>
           <WrapPanel HorizontalAlignment="Right">
             <Button x:Name="DismissButton" Classes="secondary" Margin="0,0,12,0" Content="{Binding DismissLabel}" Click="OnDismissClick" />
-            <Button x:Name="RetryButton" Classes="primary" Content="{Binding RetryLabel}" Click="OnRetryClick" />
+            <Button x:Name="RetryButton" Classes="primary" Content="{Binding RetryLabel}" Click="OnConvertClick" />
           </WrapPanel>
         </StackPanel>
       </StackPanel>

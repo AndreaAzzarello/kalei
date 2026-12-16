@@ -338,9 +338,10 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         {
             result = await converter.ConvertAsync(path, Path.GetDirectoryName(path) ?? "", target.Format, new UiProgress(this), run.Token).ConfigureAwait(true);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+        catch (Exception e) when (e is not OutOfMemoryException)
         {
-            result = new ConversionResult { Error = run.IsCancellationRequested ? ErrorCode.Cancelled : ErrorCode.Io };
+            // Whatever the Core threw, the window must not stay in Converting for ever. The text of the exception may hold a path: it is never shown (S10).
+            result = new ConversionResult { Error = run.IsCancellationRequested ? ErrorCode.Cancelled : e is IOException or UnauthorizedAccessException ? ErrorCode.Io : ErrorCode.Crash };
         }
 
         var cancelled = run.IsCancellationRequested;

@@ -246,6 +246,25 @@ public sealed class ConvertViewModelTests : IDisposable
         }
     }
 
+    private sealed class Throwing : IFileConverter
+    {
+        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("C:\\secret\\photo.png");
+    }
+
+    [Fact]
+    public async Task An_unexpected_exception_ends_in_Error_not_in_a_window_stuck_converting_and_shows_no_path()
+    {
+        var vm = new MainViewModel(new Inspector(() => null), Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer("en"), new Throwing());
+        await vm.LoadAsync(Source);
+
+        await vm.ConvertAsync();
+
+        Assert.Equal(MainState.Error, vm.State);
+        Assert.Contains("E_CRASH", vm.ErrorCodeText);
+        Assert.DoesNotContain("secret", vm.ErrorMessage + vm.ErrorCodeText + vm.AssertiveAnnouncement);
+    }
+
     [Fact]
     public async Task Cancel_goes_through_Cancelling_and_back_to_the_card_with_no_error()
     {

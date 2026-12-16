@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-16 — Ticket 10b, review fixes and the warm start
+- Review (ponytail): an unexpected exception from the Core now ends in Error (E_CRASH, no path shown) instead of leaving the window in Converting; Retry shares the Convert handler. Test added.
+- Warm start on the PC, shipped App (ReadyToRun) of `main` and of this branch, interleaved, 3 rounds of 11 starts with `tests/startup-kit/avvia.ps1 -DryRun`: second frame median 516.9 ms on main and 525.0 ms with 10b (+8.1 ms, +1.6 %; round medians 540.3/516.0/506.7 against 554.6/518.7/509.5). Under the limit set for this ticket (30 ms or 5 %), so the panels stay built with the window. Warm figures, not the cold criterion of 10a.
+
 ## 2026-12-16 — Ticket 10b, step 3: the window (Convert, bar, Cancel, Done, Error, edge) and Show in folder
 - Convert is live. While converting: the status, an 8 px accent bar (indeterminate while no number arrives; with Windows "Reduce animations" on it is a still dimmed bar, never the looping animation) and Cancel (disabled while stopping). Done: check and "Converted" in the Category accent, the name and real size of the Output, Show in folder, Convert another; the Bloom takes one 120 degree step (instant with Reduce animations). Error: icon, message and code in the error colour, Retry, Dismiss.
 - The window edge is a 2 px border inside the client area, set at once with the state (Done: accent, Error: `ErrorBrush`, which follows the theme), never animated. Two hidden live regions say the progress and Done (polite) and the error (assertive); focus moves to Cancel, Show in folder, Retry, the target list after Dismiss, Convert after Cancel, Choose files after Convert another.

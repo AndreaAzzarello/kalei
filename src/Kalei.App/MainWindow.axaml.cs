@@ -207,12 +207,4 @@ public sealed partial class MainWindow : Window
     private void OnConvertAnotherClick(object? sender, RoutedEventArgs e) => Model?.ConvertAnother();
 
     private void OnDismissClick(object? sender, RoutedEventArgs e) => Model?.Dismiss();
-
-    private async void OnRetryClick(object? sender, RoutedEventArgs e)
-    {
-        if (Model is { } model)
-        {
-            await model.ConvertAsync();
-        }
-    }
 }
