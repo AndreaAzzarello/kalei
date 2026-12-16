@@ -99,6 +99,7 @@
     </Style>
   </Window.Styles>
 
+  <Panel>
   <Grid RowDefinitions="Auto,*" Margin="24">
 
     <!-- Header: Bloom and logotype on the left, Settings on the right (Settings arrives with ticket 24). -->
@@ -124,6 +125,8 @@
                      StrokeDashArray="4,4" Fill="Transparent" Opacity="0.7" />
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="24" Margin="24">
             <TextBlock Text="{Binding DropTitle}" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding DropMessage}" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+                       IsVisible="{Binding DropMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <Button x:Name="ChooseButton" Classes="secondary" HorizontalAlignment="Center" Content="{Binding ChooseLabel}" Click="OnChooseClick" />
           </StackPanel>
         </Grid>
@@ -163,14 +166,14 @@
             </StackPanel>
 
             <Button Grid.Column="2" Classes="secondary" Width="40" Padding="0" VerticalAlignment="Top" HorizontalContentAlignment="Center"
-                    AutomationProperties.Name="{Binding RemoveLabel}" Click="OnRemoveClick">
+                    AutomationProperties.Name="{Binding RemoveLabel}" Click="OnRemoveClick" IsEnabled="{Binding !IsBusy}">
               <Path Classes="glyph" Width="14" Height="14" Stroke="{DynamicResource TextBrush}" Data="M4,4 L20,20 M20,4 L4,20" />
             </Button>
           </Grid>
         </Border>
 
         <!-- Target Format. -->
-        <StackPanel IsVisible="{Binding HasTargets}" Spacing="8">
+        <StackPanel IsVisible="{Binding TargetsVisible}" Spacing="8">
           <TextBlock Text="{Binding TargetLabel}" FontSize="16" FontWeight="SemiBold" />
           <ListBox x:Name="TargetList" ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget, Mode=TwoWay}"
                    Background="Transparent" Padding="0" BorderThickness="0" AutomationProperties.Name="{Binding TargetListA11y}">
@@ -185,9 +188,64 @@
           </ListBox>
         </StackPanel>
 
-        <!-- Disabled until ticket 10b connects the action: no active button that does nothing. 10b binds IsEnabled to CanConvert. -->
-        <Button Classes="primary" HorizontalAlignment="Right" Content="{Binding ConvertLabel}" IsVisible="{Binding HasFile}" IsEnabled="False" />
+        <Button x:Name="ConvertButton" Classes="primary" HorizontalAlignment="Right" Content="{Binding ConvertLabel}"
+                IsVisible="{Binding IsIdle}" IsEnabled="{Binding CanConvert}" Click="OnConvertClick" />
+
+        <!-- Converting and Cancelling: the bar in the accent (8 px, no shimmer) and Cancel. -->
+        <StackPanel IsVisible="{Binding IsConverting}" Spacing="16">
+          <TextBlock Text="{Binding StatusText}" FontSize="20" FontWeight="SemiBold" />
+          <ProgressBar x:Name="Bar" Height="8" MinHeight="8" CornerRadius="4" Minimum="0" Maximum="100"
+                       Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource LineBrush}"
+                       AutomationProperties.Name="{Binding ProgressA11y}" />
+          <Button x:Name="CancelButton" Classes="secondary" HorizontalAlignment="Right" Content="{Binding CancelLabel}"
+                  IsEnabled="{Binding CanCancel}" Click="OnCancelClick" />
+        </StackPanel>
+
+        <!-- Done: check, "Converted", the name and the real size of the Output, the two actions. -->
+        <StackPanel IsVisible="{Binding IsDone}" Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Path Classes="glyph" Width="28" Height="28" StrokeThickness="2.25" Data="M5,12.5 L10,17.5 L19,7" />
+            <TextBlock Text="{Binding StatusText}" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Text="{Binding SavedAsLabel}" Foreground="{DynamicResource MutedBrush}" />
+            <TextBlock Text="{Binding DoneName}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding DoneName}" />
+            <TextBlock Text="{Binding DoneSize}" Foreground="{DynamicResource MutedBrush}" />
+          </StackPanel>
+          <WrapPanel HorizontalAlignment="Right">
+            <Button x:Name="ShowFolderButton" Classes="secondary" Margin="0,0,12,0" Content="{Binding ShowInFolderLabel}" Click="OnShowInFolderClick" />
+            <Button x:Name="AnotherButton" Classes="primary" Content="{Binding ConvertAnotherLabel}" Click="OnConvertAnotherClick" />
+          </WrapPanel>
+        </StackPanel>
+
+        <!-- Error: a plain message and its short code, never a path. -->
+        <StackPanel IsVisible="{Binding IsError}" Spacing="16">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Path Classes="glyph" Width="28" Height="28" StrokeThickness="2" Stroke="{DynamicResource ErrorBrush}"
+                  Data="M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M12,7.5 V13 M12,16.5 V17" />
+            <TextBlock Text="{Binding StatusText}" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ErrorCodeText}" Foreground="{DynamicResource MutedBrush}" />
+          </StackPanel>
+          <WrapPanel HorizontalAlignment="Right">
+            <Button x:Name="DismissButton" Classes="secondary" Margin="0,0,12,0" Content="{Binding DismissLabel}" Click="OnDismissClick" />
+            <Button x:Name="RetryButton" Classes="primary" Content="{Binding RetryLabel}" Click="OnConvertClick" />
+          </WrapPanel>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </Grid>
+
+  <!-- Window edge (design brief): 2 px inside the client area, set at once by code (Done: the Category accent, Error: the error colour), never animated. -->
+  <Border x:Name="EdgeBorder" BorderThickness="2" BorderBrush="Transparent" IsHitTestVisible="False" />
+
+  <!-- Spoken by screen readers when it changes; not seen. Polite for progress and Done, assertive for an error. -->
+  <TextBlock x:Name="PoliteAnnouncer" Text="{Binding PoliteAnnouncement}" AutomationProperties.LiveSetting="Polite"
+             Width="1" Height="1" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+  <TextBlock x:Name="AssertiveAnnouncer" Text="{Binding AssertiveAnnouncement}" AutomationProperties.LiveSetting="Assertive"
+             Width="1" Height="1" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+  </Panel>
 </Window>

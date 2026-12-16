@@ -8,6 +8,12 @@ using Kalei.Core.Platform;
 
 namespace Kalei.Core.Conversions;
 
+/// <summary>The one thing a window needs from the Conversion: run it, report progress, stop it on cancel.</summary>
+public interface IFileConverter
+{
+    Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken);
+}
+
 /// <summary>What a user may be told next to a finished Conversion. It never stops one.</summary>
 public enum ConversionNotice
 {
@@ -40,13 +46,17 @@ public sealed record ConversionResult
 /// the Format is read from the header, the pair must be in a manifest, the Broker opens both files, one sandboxed Worker converts,
 /// and the Output gets its final name only if the Worker said it succeeded. The Queue (ticket 14a) will call this once per file.
 /// </summary>
-public sealed class ConversionRunner(ISandboxLauncher launcher, ModuleCatalog catalog, IKaleiLog log, ConversionJournal journal, ConversionLimits limits)
+public sealed class ConversionRunner(ISandboxLauncher launcher, ModuleCatalog catalog, IKaleiLog log, ConversionJournal journal, ConversionLimits limits) : IFileConverter
 {
+    public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken) =>
+        ConvertAsync(sourcePath, outputFolder, targetFormat, new Dictionary<string, JsonElement>(), cancellationToken, progress);
+
     public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, CancellationToken cancellationToken) =>
         ConvertAsync(sourcePath, outputFolder, targetFormat, new Dictionary<string, JsonElement>(), cancellationToken);
 
     /// <param name="options">The values the user set for this pair; a value out of range ends with <c>E_UNSUPPORTED_OPTION</c> before any file is opened. Defaults are the Worker's business.</param>
-    public async Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IReadOnlyDictionary<string, JsonElement> options, CancellationToken cancellationToken)
+    /// <param name="progress">Receives the Worker's <c>Progress</c> frames as they arrive (on the calling thread's context if <see cref="Progress{T}"/>); the values are the Worker's, so the receiver must not trust them.</param>
+    public async Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IReadOnlyDictionary<string, JsonElement> options, CancellationToken cancellationToken, IProgress<ProgressMessage>? progress = null)
     {
         DetectionResult detected;
         long length;
@@ -113,7 +123,7 @@ public sealed class ConversionRunner(ISandboxLauncher launcher, ModuleCatalog ca
                     Handles = [job.Source, job.Output],
                     MemoryLimitBytes = Math.Min(limits.WorkerMemoryBytes, ConversionLimits.HardMaxWorkerMemoryBytes),
                 },
-                null,
+                progress,
                 cancellationToken).ConfigureAwait(false);
 
             if (!outcome.Succeeded)

@@ -44,17 +44,29 @@ public sealed class AccentTransition(SolidColorBrush accent, BloomIcon bloom, Fu
                 new KeyFrame { Cue = new Cue(1), Setters = { new Setter(SolidColorBrush.ColorProperty, target) } },
             },
         };
-        var turn = new Animation
-        {
-            Duration = Duration,
-            Easing = new CubicEaseOut(),
-            FillMode = FillMode.None,
-            Children =
-            {
-                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(BloomIcon.AngleProperty, fromAngle) } },
-                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(BloomIcon.AngleProperty, fromAngle + 120) } },
-            },
-        };
-        await Task.WhenAll(fade.RunAsync(accent), turn.RunAsync(bloom));
+        await Task.WhenAll(fade.RunAsync(accent), Turn(fromAngle).RunAsync(bloom));
     }
+
+    /// <summary>The Done signal (design brief): one 120 degree step of the Bloom, instant with Windows "Reduce animations" on.</summary>
+    public async Task TurnAsync()
+    {
+        var fromAngle = bloom.Angle;
+        bloom.Angle = (fromAngle + 120) % 360;
+        if (animationsEnabled())
+        {
+            await Turn(fromAngle).RunAsync(bloom);
+        }
+    }
+
+    private static Animation Turn(double fromAngle) => new()
+    {
+        Duration = Duration,
+        Easing = new CubicEaseOut(),
+        FillMode = FillMode.None,
+        Children =
+        {
+            new KeyFrame { Cue = new Cue(0), Setters = { new Setter(BloomIcon.AngleProperty, fromAngle) } },
+            new KeyFrame { Cue = new Cue(1), Setters = { new Setter(BloomIcon.AngleProperty, fromAngle + 120) } },
+        },
+    };
 }

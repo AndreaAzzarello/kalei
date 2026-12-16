@@ -37,9 +37,15 @@ public sealed record InspectedFile
     public ErrorCode? Error { get; init; }
 }
 
+/// <summary>What a Source looked like when it was read: the window compares two of them before a Conversion (UX only; the Broker stays the authority).</summary>
+public sealed record SourceStamp(long Length, DateTime LastWriteUtc, string? Format);
+
 public interface IFileInspector
 {
     Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>Length, last write and Format from the header (blocking file read: call it off the UI thread). Null if the file cannot be read.</summary>
+    SourceStamp? Stamp(string path);
 }
 
 /// <summary>
@@ -94,6 +100,22 @@ public sealed class FileInspector(ISandboxLauncher launcher, ModuleCatalog catal
             FirstFrameOnly = frames > 1,
             Preview = preview is { Answer: PreviewDataMessage d, Pixels: { } pixels } ? new PreviewImage(d.Width, d.Height, pixels) : null,
         };
+    }
+
+    public SourceStamp? Stamp(string path) => ReadStamp(path);
+
+    /// <inheritdoc cref="IFileInspector.Stamp"/>
+    public static SourceStamp? ReadStamp(string path)
+    {
+        try
+        {
+            var (detected, length) = ReadHeader(path);
+            return new SourceStamp(length, File.GetLastWriteTimeUtc(path), detected.Format);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The Format and the size of a Source from its first 64 KB at most (S3). Shared with the Conversion.</summary>

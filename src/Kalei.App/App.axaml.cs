@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Kalei.Core.Broker;
 using Kalei.Core.Conversions;
+using Kalei.Core.Ipc;
 using Kalei.Core.Logging;
 using Kalei.Core.Modules;
 using Kalei.Platform.Windows;
@@ -39,7 +40,9 @@ public sealed class App : Application
         var journal = ConversionJournal.In(WindowsPlatformPaths.ForCurrentUser(layout));
         var launcher = new WindowsSandboxLauncher(setup, Path.Combine(folder, "Kalei.Worker.Builtin.exe"));
         var inspector = new LateInspector(ready.Task, catalog => new FileInspector(launcher, catalog ?? new ModuleCatalog([]), new NoLog()));
-        var model = new MainViewModel(inspector, ready.Task, new Localizer(System.Globalization.CultureInfo.CurrentUICulture.Name));
+        var limits = new ConversionLimits(); // one instance: the limit the window names is the limit the Conversion enforces
+        var converter = new LateConverter(ready.Task, catalog => new ConversionRunner(launcher, catalog, new NoLog(), journal, limits));
+        var model = new MainViewModel(inspector, ready.Task, new Localizer(System.Globalization.CultureInfo.CurrentUICulture.Name), converter, new WindowsShellReveal(), limits);
 
         return new MainWindow(model, WindowsAnimations.Enabled, () =>
         {
@@ -63,6 +66,25 @@ public sealed class App : Application
     {
         public async Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) =>
             await create((await ready.ConfigureAwait(false)).Catalog).InspectAsync(path, cancellationToken).ConfigureAwait(false);
+
+        // The stamp needs no catalog: the window compares two of them before a Conversion (no default body in the interface, so this cannot be forgotten).
+        public SourceStamp? Stamp(string path) => FileInspector.ReadStamp(path);
+    }
+
+    /// <summary>Builds the runner on the first Convert, so nothing about a Conversion is loaded at start-up.</summary>
+    private sealed class LateConverter(Task<StartupResult> ready, Func<ModuleCatalog, ConversionRunner> create) : IFileConverter
+    {
+        public async Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken)
+        {
+            var start = await ready.ConfigureAwait(false);
+            if (start.Catalog is not { } catalog || !start.SandboxReady)
+            {
+                return new ConversionResult { Error = ErrorCode.Sandbox };
+            }
+
+            // The runner reads the header and opens both files before its first await: that must not run on the UI thread.
+            return await Task.Run(() => create(catalog).ConvertAsync(sourcePath, outputFolder, targetFormat, progress, cancellationToken), CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     // The log file writer is ticket 26; until then nothing is written (and so, by construction, nothing with a path, S10).

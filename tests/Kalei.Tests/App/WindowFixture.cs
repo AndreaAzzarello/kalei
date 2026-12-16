@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Kalei.App;
 using Kalei.Core.Conversions;
+using Kalei.Core.Ipc;
 using Kalei.Core.Modules;
+using Kalei.Core.Platform;
 using Kalei.Tests.Modules;
 
 namespace Kalei.Tests.App;
@@ -15,7 +17,39 @@ internal static class WindowFixture
 
     private sealed class FixedInspector(InspectedFile file) : IFileInspector
     {
+        public SourceStamp? Stamp(string path) => null;
+
         public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) => Task.FromResult(file);
+    }
+
+    /// <summary>A converter that the test finishes by hand, so a window can be held in any state of ticket 10b with no timer.</summary>
+    public sealed class ManualConverter : IFileConverter
+    {
+        private readonly TaskCompletionSource _called = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource<ConversionResult> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public IProgress<ProgressMessage>? Progress { get; private set; }
+
+        public CancellationToken Token { get; private set; }
+
+        /// <summary>Completes once the window has reached the converter (it re-reads the file first).</summary>
+        public Task Called => _called.Task.WaitAsync(TimeSpan.FromSeconds(60));
+
+        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken)
+        {
+            Progress = progress;
+            Token = cancellationToken;
+            _called.TrySetResult();
+            return Answer.Task;
+        }
+    }
+
+    public sealed class RecordingReveal : IShellReveal
+    {
+        public List<string> Paths { get; } = [];
+
+        public void Reveal(string path) => Paths.Add(path);
     }
 
     public static InspectedFile Worst(string language) => new()
@@ -57,9 +91,10 @@ internal static class WindowFixture
     }
 
     /// <summary>Opens the window at the given client size, with the file loaded (null: the empty state), and lets layout and the first frames finish.</summary>
-    public static async Task<(MainWindow Window, MainViewModel Model)> OpenAsync(double width, double height, string language, InspectedFile? file, bool dark = false, bool animations = false)
+    public static async Task<(MainWindow Window, MainViewModel Model)> OpenAsync(double width, double height, string language, InspectedFile? file, bool dark = false, bool animations = false,
+        IFileConverter? converter = null, IShellReveal? reveal = null)
     {
-        var model = new MainViewModel(new FixedInspector(file ?? new InspectedFile { Name = "" }), Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer(language));
+        var model = new MainViewModel(new FixedInspector(file ?? new InspectedFile { Name = "" }), Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer(language), converter, reveal);
         var window = new MainWindow(model, () => animations, null) { Width = width, Height = height, WindowStartupLocation = WindowStartupLocation.Manual };
         Application.Current!.RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
         window.Show();

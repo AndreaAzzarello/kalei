@@ -14,6 +14,8 @@ public sealed class MainViewModelTests
 
     private sealed class FakeInspector(Func<string, InspectedFile> answer) : IFileInspector
     {
+        public SourceStamp? Stamp(string path) => null;
+
         public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) => Task.FromResult(answer(path));
     }
 
@@ -140,7 +142,7 @@ public sealed class MainViewModelTests
 
         await vm.LoadAsync("a.png");
 
-        Assert.Equal(("The file is too large.", 0, false), (vm.Message, vm.Targets.Count, vm.CanConvert));
+        Assert.Equal(("The file is too large (limit 2 GB).", 0, false), (vm.Message, vm.Targets.Count, vm.CanConvert));
     }
 
     [Fact]
@@ -210,6 +212,8 @@ public sealed class MainViewModelTests
 
     private sealed class SequencedInspector(params Task<InspectedFile>[] answers) : IFileInspector
     {
+        public SourceStamp? Stamp(string path) => null;
+
         private int _next;
 
         public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) => answers[_next++];
