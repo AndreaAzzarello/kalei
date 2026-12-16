@@ -9,10 +9,13 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        StartupMarks.Mark("main");
+        StartupMarks.OutputFile = StartupMarks.FileFrom(args);
+
         // The clean-up command runs before anything else and opens no window (Windows only: the sandbox adapters of
-        // the other systems come with their own spikes, ADR 0010).
-        if (OperatingSystem.IsWindows()
-            && SandboxCommandLine.TryRun(args, SandboxSetup.ForBuiltinWorker(new WindowsInstallerLayout(AppContext.BaseDirectory).ApplicationDirectory)) is { } exitCode)
+        // the other systems come with their own spikes, ADR 0010). With any other arguments nothing is built or read here: the window comes first.
+        if (OperatingSystem.IsWindows() && args is [SandboxCommandLine.RemoveSandbox]
+            && SandboxCommandLine.TryRun(args, SandboxSetup.ForBuiltinWorker(new WindowsInstallerLayout(AppContext.BaseDirectory).WorkerDirectory)) is { } exitCode)
         {
             return exitCode;
         }

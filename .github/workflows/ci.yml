@@ -68,13 +68,13 @@ jobs:
         run: dotnet format Kalei.slnx --verify-no-changes --no-restore
 
       - name: Publish Worker (ReadyToRun and trimmed, warnings as errors)
-        run: dotnet publish src/Kalei.Worker.Builtin -c Release -r win-x64 --self-contained --no-restore -p:TreatWarningsAsErrors=true -o publish/worker
+        run: dotnet publish src/Kalei.Worker.Builtin -c Release -r win-x64 --self-contained --no-restore -p:TreatWarningsAsErrors=true -o publish/app/worker
 
       - name: Smoke test of the trimmed Worker
         # Started without Kalei's pipes the Worker refuses to run (exit 2). The handshake itself is tested by
         # PublishedWorkerTests, which publishes the Worker trimmed and talks to it over real pipes.
         run: |
-          & ./publish/worker/Kalei.Worker.Builtin.exe
+          & ./publish/app/worker/Kalei.Worker.Builtin.exe
           $code = $LASTEXITCODE
           if ($code -ne 2) { throw "Worker exited with code $code, expected 2" }
           # The step must not inherit the expected exit code 2 as its own result.
@@ -84,7 +84,7 @@ jobs:
         run: dotnet publish src/Kalei.App -c Release -r win-x64 --self-contained --no-restore -p:TreatWarningsAsErrors=true -o publish/app
 
       - name: Smoke test of the published App
-        # The clean-up command opens no window and exits 0 (nothing to remove on a runner). It fails if trimming or ReadyToRun
+        # The Worker sits in worker\ next to the App (ticket 10a). The clean-up command opens no window and exits 0 (nothing to remove on a runner). It fails if trimming or ReadyToRun
         # left out an assembly the App needs at start-up (a GUI executable does not block `&`, hence Start-Process -Wait).
         run: |
           $app = Resolve-Path ./publish/app/Kalei.App.exe

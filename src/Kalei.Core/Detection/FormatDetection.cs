@@ -20,30 +20,36 @@ public static class FormatDetection
         return new DetectionResult(format, "image", !string.IsNullOrEmpty(extension) && !Matches(format, extension));
     }
 
-    private static bool Matches(string format, string extension)
+    /// <summary>The Format an extension claims, or null if Kalei does not know it. A hint for the MISMATCH notice only (S3): never used to decide anything.</summary>
+    public static string? FormatOfExtension(string? extension)
     {
         var ext = extension.AsSpan().TrimStart('.');
-        var accepted = format switch
+        foreach (var (format, accepted) in Extensions)
         {
-            "png" => ["png"],
-            "jpg" => ["jpg", "jpeg", "jpe", "jfif"],
-            "gif" => ["gif"],
-            "webp" => ["webp"],
-            "bmp" => ["bmp", "dib"],
-            "tiff" => ["tif", "tiff"],
-            "ico" => ["ico"],
-            "avif" => ["avif", "avifs"],
-            "heic" => ["heic", "heif"],
-            _ => Array.Empty<string>(),
-        };
-        foreach (var a in accepted)
-        {
-            if (ext.Equals(a, StringComparison.OrdinalIgnoreCase))
+            foreach (var a in accepted)
             {
-                return true;
+                if (ext.Equals(a, StringComparison.OrdinalIgnoreCase))
+                {
+                    return format;
+                }
             }
         }
 
-        return false;
+        return null;
     }
+
+    private static readonly (string Format, string[] Accepted)[] Extensions =
+    [
+        ("png", ["png"]),
+        ("jpg", ["jpg", "jpeg", "jpe", "jfif"]),
+        ("gif", ["gif"]),
+        ("webp", ["webp"]),
+        ("bmp", ["bmp", "dib"]),
+        ("tiff", ["tif", "tiff"]),
+        ("ico", ["ico"]),
+        ("avif", ["avif", "avifs"]),
+        ("heic", ["heic", "heif"]),
+    ];
+
+    private static bool Matches(string format, string extension) => FormatOfExtension(extension) == format;
 }

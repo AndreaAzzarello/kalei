@@ -1,0 +1,38 @@
+KALEI - ticket 10a: avvio a freddo della finestra vera (criterio 8, soglia 1,3 s)
+==============================================================================
+
+Cosa misura
+-----------
+La mediana di 10 avvii a freddo di Kalei.App.exe, dalla creazione del processo al secondo frame della finestra
+(metodo W7 del ticket 03c: riavvio, 150 s di assestamento, un solo avvio). Il primo avvio dopo la copia e' una riga
+a parte. L'App e' quella che si spedisce (self-contained, trimmed, ReadyToRun); si misura da sola con
+"Kalei.App.exe --startup-marks <file>" e si chiude da sola. Nessun accesso automatico, nessuna password, nessun UAC.
+Il Worker sta in app\worker\ (la sandbox ha accesso solo a quella cartella).
+
+Sulla VM (Hyper-V Windows 10 22H2, 2 vCPU, 4 GB, SSD SATA, Defender attivo: il checkpoint "aggiornato")
+------------------------------------------------------------------------------------------------------
+1. Sul PC: .\tests\startup-kit\build-kit.ps1 -Target E:\KaleiVM-10a      (circa 10 minuti)
+2. Ripristina il checkpoint "aggiornato", copia la cartella E:\KaleiVM-10a in C:\KaleiStart.
+3. In una PowerShell NORMALE (non elevata):
+       cd C:\KaleiStart
+       Set-ExecutionPolicy -Scope Process Bypass
+       .\avvia.ps1
+4. Lascia fare: lo script riavvia la VM 10 volte e riprende da solo. Dopo ogni riavvio entra (senza password) e NON
+   toccare nulla per 150 s: compare la finestra di Kalei e si chiude da sola.
+5. A fine corsa il report e' in C:\KaleiStart\risultati (report-10a.txt, report-10a.json, misure-10a.jsonl), copiato
+   in E:\KaleiVM-10a\risultati se il disco E: e' condiviso (sessione avanzata), altrimenti copialo a mano.
+   Poi scrivi a Claude: "Ho il report 10a".
+
+Altre modalita
+--------------
+  .\avvia.ps1 -Report      scrive il report con i dati raccolti finora
+  .\avvia.ps1 -Annulla     ferma le misure, pulisce, scrive il report
+
+Pulizia
+-------
+Il primo avvio crea il profilo AppContainer del Worker e l'accesso alla sua cartella: a fine corsa lo script lancia
+"Kalei.App.exe --remove-sandbox" (lo stesso comando del disinstallatore). Se il report dice "pulizia NON confermata",
+torna al checkpoint della VM dopo aver messo al sicuro il report.
+
+Il report non contiene nome utente, nome del computer o percorsi personali: se li trova, non viene scritto.
+Prova sul PC (valori a caldo, NON validi): .\avvia.ps1 -DryRun -DataDir <cartella>

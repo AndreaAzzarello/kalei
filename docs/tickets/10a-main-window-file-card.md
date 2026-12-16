@@ -1,6 +1,6 @@
 # 10a — Main window: Drop zone, file card, target list and Category accent
 
-- **Status**: ready-for-agent
+- **Status**: needs-owner-hardware (criterion 8 on the reference VM; the rest is done on branch `feat/10a-main-window`)
 - **Size**: L
 - **Blocked by**: [09a](09a-images-module-core.md)
 - **Rules**: S3, S6, S10
@@ -21,3 +21,10 @@ A user drops one file and sees what it is, which target Format is proposed and w
 7. The window never decodes untrusted content (the dependency test of ticket [05](05-solution-skeleton.md)) and contains no network or update-check code (S6).
 8. Cold start of the real window on the main reference machine: median of 10 cold starts at the second frame is 1.3 s or less ([W7](../ticket-0.md#w7--decision-after-ticket-03c-2026-11-12)), measured with the same method as ticket [03c](03c-w7-cold-start-breakdown.md) (reboot before each start, 150 s settle time). Open risk recorded on 2026-11-12: the embedded Bricolage Grotesque font was not in the spike window and may raise the time; if it does, ticket [03d](03d-software-rendering-vs-gpu.md) and the other levers of 03c are reconsidered before the threshold is touched.
 9. At start-up the App runs `ConversionJournal.Recover` (ticket [08](08-broker-and-output-writing.md)) in the background, never on the UI thread, and a Conversion cannot start before it has finished. A test starts the App's start-up with an orphaned `.kalei-<guid>.tmp` and its journal entry (no process holds the entry) and checks that the file and the entry are gone, that the UI thread is not blocked, and that an entry held by a running Conversion is left alone. The journal folder comes from the paths adapter (`DataFolder`/journal), in one place in the Core.
+
+## Notes from the work (2026-12-15)
+- Criteria 1 to 7 and 9 are done and tested (ViewModel, headless layout at 560x640, 560x460 and 480x440 in both languages, accessibility, Palette contrasts, journal recovery off the UI thread, strings in the published build).
+- Criterion 6: the brief's 560x640 and 480x560 did not fit 1920x1080 at 200%; the window now opens at 560x640 reduced to the work area, minimum 480x440 (design brief updated).
+- Criterion 8: the kit `tests/startup-kit/` is ready; the cold start on the VM is run by the owner. Warm figures on the PC are in ticket-0 and are not the criterion.
+- The Convert button stays disabled until ticket 10b connects the action (owner decision); the ViewModel already has `CanConvert` for it.
+- Preview: criteria 1 to 4 of ticket [13](13-probe-and-preview.md) were built here (owner decision); criterion 5 stays there.

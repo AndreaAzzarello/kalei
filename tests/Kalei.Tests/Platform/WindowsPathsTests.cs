@@ -24,6 +24,14 @@ public sealed class WindowsPathsTests
     }
 
     [Fact]
+    public void The_Worker_lives_in_its_own_folder_next_to_the_App()
+    {
+        using var app = new TempFolder();
+
+        Assert.Equal(app.Combine("worker"), new WindowsInstallerLayout(app.Path).WorkerDirectory);
+    }
+
+    [Fact]
     public void Layout_WithMarkerNextToTheExecutable_IsPortable()
     {
         using var app = new TempFolder();

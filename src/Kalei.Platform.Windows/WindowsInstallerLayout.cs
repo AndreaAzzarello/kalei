@@ -16,4 +16,11 @@ public sealed class WindowsInstallerLayout : IInstallerLayout
     public InstallMode Mode { get; }
 
     public string ApplicationDirectory { get; }
+
+    /// <summary>
+    /// Where the built-in Worker lives: its own folder next to the App. The App and the Worker are both published self-contained and trimmed, and
+    /// each trimming keeps only what its own program uses, so they cannot share one folder (the second publish would overwrite the first's
+    /// libraries). The sandbox access is granted on this folder only, never on the App's. Ticket 30 builds this layout; ticket 31 grants the access.
+    /// </summary>
+    public string WorkerDirectory => Path.Combine(ApplicationDirectory, "worker");
 }

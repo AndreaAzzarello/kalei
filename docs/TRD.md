@@ -38,7 +38,16 @@ Every future library with an "n.v." trimming entry must pass a `dotnet publish` 
 | Asset | Licence | Notes |
 |---|---|---|
 | Bricolage Grotesque (logotype "kalei") | SIL OFL 1.1, "Copyright 2022 The Bricolage Grotesque Project Authors"; no Reserved Font Name declared | Read from upstream repo `ateliertriay/bricolage` (README + `OFL.txt`). Google Fonts page could not be read, so confirmed from upstream only. Upstream README says it started as a fork of Mayenne Sans (Jérémy Landes). **The applicable licence is Bricolage Grotesque's own (OFL 1.1, declared by its authors); the ancestor font is not cited anywhere in the product** (see next row). Variable TTF ≈ 399 KB; the app embeds a **subset** and never loads it from the network. **Subset definition (the only one): the letters of "kalei", A–Z, 0–9, and the characters `. + -` used in Format names and Donut labels.** Ship `OFL.txt` in third-party notices |
-| Mayenne Sans (ancestor of Bricolage Grotesque) | **Not needed** (owner decision 2026-11-10) | Only Bricolage Grotesque is cited; the licence that applies to what we ship is the one in its own `OFL.txt`. Its original `OFL.txt` was searched on 2026-11-10 and not found (only secondary sources: Fonts In Use says OFL; the archived Studio Triple page was not readable). No mention of Mayenne Sans in the README or the notices |
+
+| Mayenne Sans (ancestor of Bricolage Grotesque) | **Not needed** (owner decision 2026-11-10) | Only Bricolage Grotesque is cited; the licence that applies to what we ship is the one in its own `OFL.txt`. Its original `OFL.txt` was searched on 2026-11-10 and not found (only secondary sources: Fonts In Use says OFL; the archived Studio Triple page was not readable). No mention of Mayenne Sans in the README or the notices |
+
+### Main window (ticket 10a, 2026-12-15)
+- **Strings**: `Strings/en.txt` and `Strings/it.txt` in `Kalei.App`, lines `area.item=text`, embedded and read once into a dictionary by `Localizer`. No resource manager, no satellite assemblies and no reflection over names, so nothing for the trimmer to remove and nothing to load at a cold start. A test checks that both files have the same keys and the same `{n}` places; the published App is checked for both resources.
+- **Language and formatting**: Italian for any `it*` system culture, English otherwise; sizes follow the language (`1,5 MB`). The `language` setting arrives with ticket 24.
+- **Logotype font**: the static SemiBold (600) TTF of Bricolage Grotesque from the official repository (commit and SHA-256 in `assets/fonts/SOURCE.md`), cut to the subset of the row above by `assets/fonts/build-font.py` (fontTools, a build-time tool, not shipped) and embedded as an Avalonia resource; never loaded from the network. This replaces the variable TTF of the row above: same drawing, no step to fix the weight.
+- **Reduce animations**: `SystemParametersInfo(SPI_GETCLIENTAREAANIMATION)` through `LibraryImport` in `Kalei.Platform.Windows`, read at each accent change. No package.
+- **Test-only package**: `Avalonia.Headless` 12.1.6 (MIT, same version as Avalonia), used with its session API (the xunit integration packages are not used). Not a dependency of the product; it renders the real window in memory for the layout, accessibility and screenshot tests.
+- **Layout of the files**: the App and the Worker are published separately and the Worker sits in `worker\` next to the App (see [release-pipeline](spec/release-pipeline.md#sandbox-set-up-at-install-time)).
 
 ### Later modules (1.1 onwards; research kept short on purpose)
 

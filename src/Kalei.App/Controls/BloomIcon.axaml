@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Kalei.App.BloomIcon"
+             Width="32" Height="32" Focusable="False" IsHitTestVisible="False">
+  <!-- The Bloom of the brief: three petals around a centre dot, drawn on a 40 x 40 grid like assets/icon/kalei-app-icon.svg.
+       Petals take the text colour, the dot takes the accent, on a ring of the background colour. -->
+  <Viewbox>
+    <Canvas x:Name="Stage" Width="40" Height="40" RenderTransformOrigin="0,0">
+      <Canvas.RenderTransform>
+        <RotateTransform CenterX="20" CenterY="20" />
+      </Canvas.RenderTransform>
+      <Ellipse Canvas.Left="13.5" Canvas.Top="0.5" Width="13" Height="19" Fill="{DynamicResource TextBrush}" />
+      <Ellipse Canvas.Left="13.5" Canvas.Top="0.5" Width="13" Height="19" Fill="{DynamicResource TextBrush}" RenderTransformOrigin="0,0">
+        <Ellipse.RenderTransform><RotateTransform Angle="120" CenterX="6.5" CenterY="19.5" /></Ellipse.RenderTransform>
+      </Ellipse>
+      <Ellipse Canvas.Left="13.5" Canvas.Top="0.5" Width="13" Height="19" Fill="{DynamicResource TextBrush}" RenderTransformOrigin="0,0">
+        <Ellipse.RenderTransform><RotateTransform Angle="240" CenterX="6.5" CenterY="19.5" /></Ellipse.RenderTransform>
+      </Ellipse>
+      <Ellipse Canvas.Left="14.8" Canvas.Top="14.8" Width="10.4" Height="10.4" Fill="{DynamicResource BgBrush}" />
+      <Ellipse Canvas.Left="16.4" Canvas.Top="16.4" Width="7.2" Height="7.2" Fill="{DynamicResource AccentBrush}" />
+    </Canvas>
+  </Viewbox>
+</UserControl>

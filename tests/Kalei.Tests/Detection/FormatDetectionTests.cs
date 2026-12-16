@@ -37,4 +37,13 @@ public sealed class FormatDetectionTests
     [Fact]
     public void Empty_file_is_other() =>
         Assert.Equal(new DetectionResult(null, "other", false), FormatDetection.Classify([], ".png"));
+
+    [Theory]
+    [InlineData(".JPEG", "jpg")]
+    [InlineData("tif", "tiff")]
+    [InlineData(".png", "png")]
+    [InlineData(".xyz", null)]
+    [InlineData(null, null)]
+    public void The_extension_names_the_Format_it_claims(string? ext, string? expected) =>
+        Assert.Equal(expected, FormatDetection.FormatOfExtension(ext));
 }

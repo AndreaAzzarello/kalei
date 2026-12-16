@@ -2,6 +2,59 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-15 — Ticket 10a, closing fixes after the review
+- CI: the Worker is published into `publish/app/worker` and the smoke steps use that path (the clean-up command works on `worker\`). `PublishedAppTests` now writes `kalei.portable` (data under its own folder, never the real one), publishes the Worker into `worker\` and asserts the clean-up exit code 0.
+- Cancelling a load while the Worker is silent: tested with the real `FileInspector` (remove, and a second drop); no exception reaches the window and the Worker ends. No change needed.
+- Accent: the fade now sets the end colour first and animates with `FillMode.None`, so nothing is held; three sequence tests (animated then instant, two in a row, overlapping).
+- Window position: after the reduction to the work area it is centred again (`WindowSizing.Center`, tested at 1920x1080 at 200%).
+- `FileInspector` applies the Limits of a Conversion (size and Worker memory); over the limit it is E_SIZE with no Worker started, and the card says "The file is too large." The unused `startup.working` text is removed.
+- Criterion 9 on the real window: the recovery starts after the frames, off the UI thread (a posted job runs while the work waits), a drop waits for it, and the orphan and its entry are gone.
+- ticket-0: the spike comparison is now by phase, from variant a of 03a published and run interleaved in one session.
+
+## 2026-12-15 — Ticket 10a, step 6: the logotype font, Convert disabled, layout in tickets 30 and 31
+- Font: static SemiBold TTF of the official repository (commit and SHA-256 in `assets/fonts/SOURCE.md`) cut by `build-font.py` (fontTools 4.69.1) to the TRD subset: 8,628 bytes, embedded as an Avalonia resource under the family `Bricolage Grotesque SemiBold` (fallback Segoe UI). Tests: the logotype resolves to the Bricolage family and holds the letters of "kalei"; a wrong family name does not (so the test can fail).
+- Start-up impact, warm and interleaved (10 starts each): second frame 1018 ms with the font, 1021 ms without: no measurable difference (details and phases in ticket-0). Against the spike (variant a, same markers, interleaved in one session) the shipped App is 80 ms slower at the second frame: the platform start is the same (framework ready 498 against 504 ms), the real window costs about 66 ms more to build and the second frame comes about 40 ms later; the 418 ms of 03a was another session and cannot be compared. Not optimised.
+- Owner decisions: Worker in `worker\` approved (tickets 30 and 31 and issues #37 and #38 now have the criterion: ZIP and installer keep the structure and the access goes to `worker\` only). Convert stays disabled until ticket 10b connects it (no active button that does nothing).
+
+## 2026-12-15 — Ticket 10a, step 10: documents
+- design-brief: window preferred 560x640, reduced to the work area, minimum 480x440. TRD: strings mechanism, language, logotype font recipe (static 600 instance), Reduce animations call, the test-only `Avalonia.Headless`, the file layout. release-pipeline: the Worker in `worker\` (to be confirmed by tickets 30 and 31). Ticket 10a: status needs-owner-hardware and notes; ticket 13: criteria 1 to 4 built in 10a; ticket index updated.
+
+## 2026-12-15 — Ticket 10a, step 9: start-up marks and the VM kit (criterion 8)
+- `StartupMarks` (port of the 03c markers): `Kalei.App.exe --startup-marks <file>` appends one JSON line (runtime, main, frameworkReady, windowCreated, opened, frame1, frame2, ready; ms from process creation) and the App closes by itself. Without the switch nothing is written, so the measured binary is the shipped one. `ready` is the end of the start-up work (journal recovery, manifests, sandbox set-up), after the second frame.
+- **Layout decision for the owner:** the App and the Worker are both published self-contained and trimmed, and each trimming keeps only what its own program uses, so they cannot share one folder (the second publish overwrites `Kalei.Core.dll` and the framework libraries of the first). The Worker therefore lives in `worker\` next to the App (`WindowsInstallerLayout.WorkerDirectory`), the sandbox access is granted on that folder only, and `--remove-sandbox` uses it too. The release-pipeline text ("install folder", "files directly in it") assumed one folder; tickets 30 and 31 must follow this layout or choose another.
+- Measured on the Windows 11 PC, published trimmed ReadyToRun build, **warm** (the file cache is full: not the criterion), logotype still in the system font: second frame median 603 ms (568 to 656, 6 starts), ready about 50 ms later. A dry run of the kit (3 starts back to back) gave 845 to 1000 ms with Defender busy: warm figures move a lot. Cold figures on the reference VM: not measured yet (the owner runs the kit).
+- Kit `tests/startup-kit/` (builder, runner, readme in Italian), same method as 03c and 07b without automatic sign-in: first start after the copy as its own row, 10 cold starts (reboot, 150 s), median at the second frame against 1,300 ms, phases, clean-up with `--remove-sandbox`, sanitised report. Dry-run on the PC: works, clean-up confirmed. The builder was run into a scratch folder and works.
+- Test `PublishedAppTests`: publishes the App as it ships, starts it with the switch (it closes itself, exit 0, second frame and ready present), and checks both string files are in the assembly; it then runs `--remove-sandbox`. Not verified: the same test on the CI runner (a window opens for a moment).
+
+## 2026-12-15 — Ticket 10a, step 8: S10 on the window's flow
+- Test: a path under `SecretClientFolder` with the name `private-holiday-photo.png` goes through the ViewModel and the real `FileInspector` with three Worker behaviours (normal, exits early, bad preview length); the log lines are scanned for the folder, the name and the temporary root and contain none. A companion test shows that a failing Worker does write log lines, so the scan reads real ones. The log types are unchanged: `LogEvent` has no text field, so a path cannot be given to it by construction. The App has no log writer yet (ticket 26): `NoLog`.
+- Font (step 6) is prepared, not built: source file and licence from the official repository with their SHA-256 in `assets/fonts/SOURCE.md`, `build-font.py` committed. `fonttools` is not installed on the PC; the owner installs it.
+
+## 2026-12-15 — Ticket 10a, step 5: the window (View, layout, accent, accessibility)
+- Layout A "Quiet": header (Bloom, logotype, Settings disabled until ticket 24), dashed Drop zone with Choose files, file card (preview or neutral glyph, name with ellipsis and tooltip, Category glyph and name, Format, size, notices), target chips (the chosen one filled with the accent), Convert (enabled; its action is ticket 10b). Colour tokens in `App.axaml`, accents in `Palette` (contrasts computed in tests: every pair at least 4.5:1, both themes). Light or dark follows Windows. Focus ring 2 px accent, 2 px offset.
+- Accent transition: 240 ms ease-out cross-fade plus one 120 degree step of the Bloom; with Windows "Reduce animations" on (read at each change through `WindowsAnimations`, `SPI_GETCLIENTAREAANIMATION`) the colour changes at once and no animation is made (test).
+- Size: preferred 560x640, reduced to the work area when the window opens, never below 480x440. The brief said 560x640 and 480x560, which does not fit 1920x1080 at 200% (about 460 DIP of client); design-brief updated in the documents step.
+- Layout tests (headless, real Skia layout): empty state, worst card (200-character name, mismatch and first-frame notices, preview) and an unconvertible file, in English and Italian, at 560x640, 560x460 and 480x440: nothing needs scrolling. A test shows the check fails at 560x200. Accessibility tests: names for Drop zone, Choose files, card, preview, remove, target list, Settings; keyboard focus and arrow keys on the targets.
+- New test-only package `Avalonia.Headless` 12.1.6 (MIT), used with the session API (the xunit integration packages are not used).
+
+## 2026-12-15 — Ticket 10a, step 4: the ViewModel of the main window
+- `MainViewModel` (no window code): states Empty, FileDropped, TargetChosen; card (name, real Format, size in the language, Category, notices, preview or none), target list from the manifests with the preselected one, plain messages for an unknown file, an unreadable file, no sandbox and no manifests. Nothing is inspected before the start-up is ready; a newer drop replaces an older one still being read (the late answer is ignored).
+- With the preselection the target is chosen at once, so a dropped picture goes straight to TargetChosen with Convert enabled (three actions: drop, check, Convert); FileDropped stays for a file with no target.
+- Tests written first (15), all green. Choose files and the drop itself are View code (step 5).
+
+## 2026-12-15 — Ticket 10a, step 3: English and Italian strings (criterion 5)
+- Mechanism: `Strings/en.txt` and `it.txt`, key=text lines embedded in `Kalei.App`, read once by `Localizer` into a dictionary. No resource manager, no satellite assembly, no reflection over names: nothing for the trimmer to remove and nothing to load at a cold start. This differs from a table in C# because settings.md says text never appears in code. Language: Italian for any `it*` system culture, English otherwise; sizes and numbers follow it.
+- Tests: same keys and same `{n}` places in both languages, no empty text, fallback to English, a missing key shows itself. The trimmed published build is checked in the closing steps (the published App test checks both resources are inside it; Italian text on screen is checked by the layout tests, not by starting the published App in Italian).
+
+## 2026-12-15 — Ticket 10a, step 2: start-up work off the UI thread (criterion 9)
+- `AppStartup`: recovery of the journal, loading of the manifests and preparation of the sandbox run on a thread-pool thread; `Ready` ends when all three are done and every Probe, Preview and Conversion awaits it. `ConversionJournal.In(paths)` is the one place that says the journal lives in `DataFolder/journal`. `Program.Main` builds nothing when there are no arguments.
+- Tests: an orphan and its entry are gone when `Ready` ends; an entry held by a running Conversion is left alone; the work runs on another thread and the constructor does not wait for it (a gate, no timer); the catalog is loaded after the recovery. Not tested here: the UI thread itself (needs the headless session, step 5 on).
+
+## 2026-12-15 — Ticket 10a, step 1: Core inspects a dropped file
+- `FileInspector` (Core): Format and size from the header, then a Probe (frame count, for "first frame only") and a Preview (BGRA, 256 px) in a sandboxed Worker, each with a fresh Source handle; a failed Preview is no preview and no error. `FileBroker.OpenForInspection` opens the Source with the Broker's rules. `ReadHeader` is now shared with `ConversionRunner`.
+- `TargetFormats`: targets from the manifests (Source out), in the Donut face order, preselection from the spec table (images now). `FormatDetection.FormatOfExtension` names the Format an extension claims, for "This looks like PNG, not JPG".
+- Tests: 778 pass, including the real sandbox (pages of a TIFF, preview of a PNG). AVIF is not in the images manifest yet, so it has no row in the tests.
+
 ## 2026-12-15 — Ticket 09b, owner decisions after review
 - **Memory of a turned picture: accepted and documented.** Written in the Limits section of architecture.md and in ticket-0; ticket 25 gets criterion 7 (the `E_MEM` message says the picture is too large for the memory available and suggests `maxSize`). The default Worker memory is not raised.
 - **Date pattern** uses `[0-9]`, not `\d`: Arabic-Indic and full-width digits are now refused (test `ImageMetadataTests`, red before the fix).
