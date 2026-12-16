@@ -229,6 +229,24 @@ public sealed class ConvertViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task The_same_window_can_convert_a_second_file_after_Done()
+    {
+        var (vm, converter, _, _) = await ReadyAsync();
+        for (var round = 0; round < 3; round++)
+        {
+            var running = await BeginAsync(vm, converter);
+            converter.Answer.SetResult(new ConversionResult { OutputPath = MakeOutput() });
+            await running;
+            Assert.Equal(MainState.Done, vm.State);
+
+            vm.ConvertAnother();
+            Assert.Equal(MainState.Empty, vm.State);
+            await vm.LoadAsync(Source);
+            Assert.Equal(MainState.TargetChosen, vm.State);
+        }
+    }
+
+    [Fact]
     public async Task Cancel_goes_through_Cancelling_and_back_to_the_card_with_no_error()
     {
         var (vm, converter, _, _) = await ReadyAsync();

@@ -17,3 +17,4 @@ The user's choices (language, theme, colour transition, output folder, name clas
 4. With the portable marker the data lives next to the executable; if that folder is not writable, Kalei says so and does not convert.
 5. Open log folder opens the logs folder; Open Releases page opens the project's GitHub Releases page in the default browser and is the only action of Kalei that touches the network (the browser does it, Kalei makes no connection).
 6. The chosen folder path never reaches a log (S10). Per-Conversion options are not saved between runs.
+7. The gear of the main window (disabled until now) opens Settings. The pointer "Settings → Limits" in the limit error texts is added by ticket [28](28-limits-page.md), criterion 4 (owner decision 2026-12-16).

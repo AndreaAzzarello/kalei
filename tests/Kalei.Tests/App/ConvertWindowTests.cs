@@ -158,6 +158,21 @@ public sealed class ConvertWindowTests
     });
 
     [Fact]
+    public Task Done_in_Italian_shows_the_size_with_a_decimal_comma() => HeadlessApp.RunAsync(async () =>
+    {
+        var (window, model, converter, _) = await OpenAsync("it");
+        var running = await ConvertAsync(window, converter);
+
+        converter.Answer.SetResult(new ConversionResult { OutputPath = TempOutput() });
+        await running;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(MainState.Done, model.State);
+        Assert.Equal("Convertito. holiday.webp. 2 KB", Named<TextBlock>(window, "PoliteAnnouncer").Text);
+        window.Close();
+    });
+
+    [Fact]
     public Task Done_has_the_name_the_size_and_two_actions_and_Show_in_folder_sends_only_the_returned_path() => HeadlessApp.RunAsync(async () =>
     {
         var (window, model, converter, reveal) = await OpenAsync();
