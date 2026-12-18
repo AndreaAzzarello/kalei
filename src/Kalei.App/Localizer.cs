@@ -19,6 +19,9 @@ public sealed class Localizer
         Culture = italian ? CultureInfo.GetCultureInfo("it-IT") : CultureInfo.GetCultureInfo("en-US");
     }
 
+    /// <summary>The label of a Format id, the same everywhere (card, list, Donut). Upper case because the embedded font subset has only capitals (design brief).</summary>
+    public static string FormatName(string id) => id.ToUpperInvariant();
+
     /// <summary>For numbers, dates and sizes (they follow the language).</summary>
     public CultureInfo Culture { get; }
 

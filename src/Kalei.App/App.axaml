@@ -16,6 +16,7 @@
           <SolidColorBrush x:Key="TextBrush" Color="#1B1B1F" />
           <SolidColorBrush x:Key="MutedBrush" Color="#5B5B63" />
           <SolidColorBrush x:Key="LineBrush" Color="#DDDAD4" />
+          <SolidColorBrush x:Key="OutlineBrush" Color="#86868E" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="BgBrush" Color="#151518" />
@@ -23,6 +24,7 @@
           <SolidColorBrush x:Key="TextBrush" Color="#EDEDF0" />
           <SolidColorBrush x:Key="MutedBrush" Color="#A3A3AD" />
           <SolidColorBrush x:Key="LineBrush" Color="#33333B" />
+          <SolidColorBrush x:Key="OutlineBrush" Color="#6B6B74" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <SolidColorBrush x:Key="AccentBrush" Color="#4E5D6B" />

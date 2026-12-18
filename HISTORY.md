@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-18 — Ticket 12a, step 2: outline token and one name for a Format
+- `Palette.Outline` and `OutlineBrush` (light `#86868E`, dark `#6B6B74`): tested at 3:1 or more on bg and on surface in both themes, between 3.2 and 3.6 on bg, full colour. Light 3.32 on bg and 3.61 on surface; dark 3.45 and 3.11.
+- `Localizer.FormatName` is the single place that turns a Format id into its label; the file card, the target list and the mismatch notice use it (same text as before), and the Donut will too.
+- Whole suite: 974 tests green.
+
 ## 2026-12-18 — Ticket 12a, step 1: documents
 - Ticket 12a: notes from the plan (no keyboard or focus in the control, by owner decision; values; hover during opening uses the final geometry; manual checks move to 12b). Ticket 12b: criteria 8 (keyboard reaches every Format in the main window) and 9 (by-eye, live animation and Narrator checks carried over from 12a).
 - New ticket 41 (issue #81): Windows high-contrast themes for the whole App, before the 1.0 release; it blocks 29 and 33, and the README, the traceability and the issue are updated.
