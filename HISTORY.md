@@ -2,6 +2,36 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-18 — Ticket 12a, checks before the push
+- Warm start on the PC, shipped App (trimmed, ReadyToRun) of `main` and of this branch, interleaved, 10 rounds after one warm-up each: second frame median 479.1 ms on main (min 465.4, max 513.3), 477.3 ms on the branch (min 467.2, max 483.2): -1.9 ms, -0.4 %, under the limit (30 ms or 5 %). Complete start median 517.5 and 515.8 ms. Nothing creates the Donut at start, and the trimmer leaves `DonutView` out of the shipped build, so this figure and the trim check prove nothing about the control: the publish of 12b will.
+- Build with warnings as errors, format check, whole suite (1008 tests) and both publishes with warnings as errors, run on the last commit before the push.
+
+## 2026-12-18 — Ticket 12a, step 5: size in a larger container, pointer under the opening scale
+- Found by the advisor and confirmed by a failing test: with Stretch alignment the view took the size of its container, so the opening scaled about the wrong point. The view now keeps its own size and is centred.
+- The first plan said the hit-test would use the final geometry while the Donut opens. A test shows that the pointer is mapped through the scale (what is hit is what is drawn); the note in ticket 12a is corrected. The Slice index cannot jump, because the scale does not move the angles.
+- A test paints a hot Slice, changes the shared accent, and sees the new accent (12b criterion 7 relies on it). Issues #17, #36 and #40 were updated to match the ticket files (12b criteria 8 and 9, ticket 41 as a blocker).
+
+## 2026-12-18 — Ticket 12a, step 4: screenshots and review
+- `DonutShotsTests` (writes PNGs only when `KALEI_SHOTS` names a folder): n = 1, 2, 3, 5, 8, both themes, 100/150/200%, rest and hot, English and Italian, and the opening half way and at its end. 94 files looked at in the session scratchpad, not in the repo.
+- Review (ponytail), accepted: the test helper gives back the theme and the shared accent colours when its window closes; a test ties `OutlineBrush` of each theme to `Palette.Outline`; the screenshot test uses the existing `Middle` helper; the peer's name override was removed (the base class gives the same name, the test stays green). Discarded: nothing.
+- Whole suite: 1005 tests green.
+
+## 2026-12-18 — Ticket 12a, step 3: the Donut control (drawing, hover, opening, names)
+- `DonutView` (a list for a screen reader) and `DonutSlice` (a list item, "Convert to WEBP", "n of N"; strings `donut.slice.a11y`). Geometry only from `Slice` and `DonutShape` of Kalei.Donut; radii 52 and 120, gap 4 degrees in one place (`DonutView.Shape`). Never focusable, not in the tab order. Not created by the App yet, so nothing changes at start.
+- Tests: for n = 1, 2, 3, 5 and 8 every point of a 0.5 DIP grid is in the drawn Slice if and only if `HitTest` says so (a mutation of the geometry makes 14 of the 28 tests fail); hover; opening (instant with the flag off, a rising fade and scale from 0 with it on, hidden at once, no blink at the end); screen-reader tree; every label letter is in the font subset; pixels: the hot Slice is the exact accent and its label reads at 4.5:1 or more for every Category in both themes, the outline at 3:1 or more.
+- Found: `FormattedText.DrawText` allocates 2.6 KB a call inside Avalonia; `TextLayout.Draw` allocates 96 bytes. The Slice uses `TextLayout`, and the allocation test compares it with the same bare Avalonia calls (the Slice adds nothing). Skia dims the single pixel at the top of a 1 px circle (2.3:1 on the light theme); the test measures the pixels on both sides of it.
+- The dark outline is `#6D6D76` (3.56:1 on bg, 3.20 on surface): with `#6B6B74` the line pixel (anti-aliased about 3% toward the surface) fell below 3:1 on the surface.
+
+## 2026-12-18 — Ticket 12a, step 2: outline token and one name for a Format
+- `Palette.Outline` and `OutlineBrush` (light `#86868E`, dark `#6B6B74`): tested at 3:1 or more on bg and on surface in both themes, between 3.2 and 3.6 on bg, full colour. Light 3.32 on bg and 3.61 on surface; dark 3.45 and 3.11.
+- `Localizer.FormatName` is the single place that turns a Format id into its label; the file card, the target list and the mismatch notice use it (same text as before), and the Donut will too.
+- Whole suite: 974 tests green.
+
+## 2026-12-18 — Ticket 12a, step 1: documents
+- Ticket 12a: notes from the plan (no keyboard or focus in the control, by owner decision; values; hover during opening uses the final geometry; manual checks move to 12b). Ticket 12b: criteria 8 (keyboard reaches every Format in the main window) and 9 (by-eye, live animation and Narrator checks carried over from 12a).
+- New ticket 41 (issue #81): Windows high-contrast themes for the whole App, before the 1.0 release; it blocks 29 and 33, and the README, the traceability and the issue are updated.
+- Design brief: new `outline` token for the Slice border (light `#86868E`, dark `#6B6B74`), the Donut measures (52 and 120 DIP, gap 4 degrees), and the rule that Format labels are upper case because the Bricolage subset has only A-Z ("WebP" in the brief became "WEBP", as the App shows it).
+
 ## 2026-12-16 — Ticket 11, review and checks
 - Review (ponytail): accepted the rename of one test whose name described the wrong case; left as they are, on purpose, the lists exposed behind `IReadOnlyList` (nobody casts them, the hit-test reads only the count) and the 10,000-file test (checks the answer, cannot prove linear cost; no timer by the owner's rule).
 - Warm start on the PC, shipped App (trimmed, ReadyToRun) of `main` and of this branch, interleaved, 10 rounds: second frame median 475.9 ms on main, 481.2 ms on the branch (+5.3 ms, +1.1 %), under the limit (30 ms or 5 %). The App does not call Donut yet, and the trimmer leaves `Kalei.Donut.dll` out of both builds.

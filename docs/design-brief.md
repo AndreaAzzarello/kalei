@@ -17,6 +17,8 @@ Subject: a private, local file converter for non-technical people. Its one memor
 
 ## Colour tokens
 
+`outline` (2026-12-18) is for graphic outlines only, never for text, and is used at full colour, with no opacity: it is the 1 px border of the Donut Slices, which the old line colour (1.3:1 on bg) could not give at 3:1.
+
 Surfaces and text are neutral, with a slight warmth in light mode. Contrast was computed with the WCAG 2.x formula (script run during this task); every pair below is ≥ 4.5:1.
 
 | Token | Light | Dark |
@@ -26,6 +28,7 @@ Surfaces and text are neutral, with a slight warmth in light mode. Contrast was 
 | `text` | `#1B1B1F` (15.8:1 on bg) | `#EDEDF0` (15.6:1) |
 | `muted` | `#5B5B63` (6.2:1) | `#A3A3AD` (7.3:1) |
 | `on-accent` | `#FFFFFF` | `#151518` |
+| `outline` | `#86868E` (3.3:1 on bg, 3.6:1 on surface) | `#6D6D76` (3.6:1 on bg, 3.2:1 on surface) |
 
 Category accents (ratio vs `bg` / button text `on-accent` on the accent). **Used in 1.0: image, document, spreadsheet** (plus "other" as the neutral empty state); audio, video and archive are reserved for later Modules.
 
@@ -67,7 +70,7 @@ The set must remain distinguishable for common colour-vision deficiencies; icon 
 │  :       [ Choose files ]             :  │
 │  └ · · · · · · · · · · · · · · · · · ┘   │
 │                                          │
-│  Convert to  [ WebP ▾ ]                  │  appears after a drop; most common preselected
+│  Convert to  [ WEBP ▾ ]                  │  appears after a drop; most common preselected
 │  ▸ Advanced                              │
 │                                  [Convert]│  primary, accent
 └──────────────────────────────────────────┘
@@ -90,17 +93,19 @@ A solid 2 px border drawn inside the client area (not the system frame: the DWM 
 - Inspiration: the idea of edge feedback comes from FLIP (see the README); nothing was copied.
 
 ## Donut
-- Ring of Slices; neutral Slices (surface colour + 1 px border), only the Slice under the cursor takes the Category accent; the hub (centre of the ring) shows the Bloom without container with its centre dot in the Category accent. Labels in Bricolage Grotesque.
+- Ring of Slices; neutral Slices (surface colour + 1 px `outline` border), only the Slice under the cursor takes the Category accent; the hub (centre of the ring) shows the Bloom without container with its centre dot in the Category accent. Labels in Bricolage Grotesque.
 - Disabled Slices (from 1.1, Module missing) at 40% opacity with the reason as text, never colour alone.
 - Opening: scale/fade from the cursor in 160 ms; Face flip (only when a back Face exists, not in 1.0): 200 ms turn about the vertical axis. Both instant under the precedence rule above.
-- Contrast rules as for the rest of the app (≥ 4.5:1 text, ≥ 3:1 graphics).
+- Contrast rules as for the rest of the app (≥ 4.5:1 text, ≥ 3:1 graphics). The text of the hot Slice (`on-accent` on the Category accent) is measured for every Category accent in both themes.
+- Measures (ticket 12a, 2026-12-18): inner radius 52 DIP, outer radius 120 DIP (ring 68 DIP, 240 DIP across, fits the 460 DIP client height at 200%), gap 4° (3.6 DIP inside, 8.4 DIP outside, so the two 1 px borders leave a visible gap); labels 16 px SemiBold.
+- **Format labels are upper case** (WEBP, PNG, XLSX…): the embedded Bricolage subset has only A–Z, 0–9 and `. + -`, so a lower-case letter would fall back to another font. Anyone adding a Format keeps its label inside that subset (or changes the subset and the TRD first).
 
 ### Donut faces
 Targets are taken from the [matrix](conversion-matrix.md) with the Source Format excluded. Up to 8 targets on the front Face, ordered by how common they are; a back Face exists only when more than 8 remain, and the "Mouse wheel: more formats" hint is hidden when there is none.
 
 | Category (in 1.0) | Front Face, in order (Source excluded) | Back Face |
 |---|---|---|
-| image | WebP, PNG, JPG, AVIF, GIF, TIFF, BMP, ICO (up to 7 after excluding the Source) | none |
+| image | WEBP, PNG, JPG, AVIF, GIF, TIFF, BMP, ICO (up to 7 after excluding the Source) | none |
 | spreadsheet | CSV, XLSX, JSON, TSV | none |
 | document | for JSON, YAML, XML: JSON, YAML, XML, CSV, TSV, XLSX (JSON only for the tabular ones); for TXT, MD, HTML: TXT, MD, HTML | none |
 

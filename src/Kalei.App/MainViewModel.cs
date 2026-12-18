@@ -525,7 +525,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     {
         _targets.Clear();
         FileName = info.Name;
-        FormatName = info.Format?.ToUpperInvariant() ?? "";
+        FormatName = info.Format is { } sourceFormat ? Localizer.FormatName(sourceFormat) : "";
         SizeText = text.Size(info.Length);
         Preview = info.Preview;
         Category = info.Category;
@@ -558,7 +558,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
             Message = null;
             foreach (var format in TargetFormats.For(start.Catalog, info.Format))
             {
-                _targets.Add(new TargetItem(format, format.ToUpperInvariant()));
+                _targets.Add(new TargetItem(format, Localizer.FormatName(format)));
             }
 
             target = TargetFormats.Preselected(start.Catalog, info.Format);
@@ -574,8 +574,8 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         if (info.ExtensionMismatch && info.Format is not null)
         {
             notes.Add(info.ExtensionFormat is { } claimed
-                ? text.Format("notice.mismatch", info.Format.ToUpperInvariant(), claimed.ToUpperInvariant())
-                : text.Format("notice.mismatch.unknown", info.Format.ToUpperInvariant()));
+                ? text.Format("notice.mismatch", Localizer.FormatName(info.Format), Localizer.FormatName(claimed))
+                : text.Format("notice.mismatch.unknown", Localizer.FormatName(info.Format)));
         }
 
         if (info.FirstFrameOnly)

@@ -54,3 +54,4 @@ error.E_PROTOCOL=The converter stopped unexpectedly. Try again.
 error.E_CRASH=The converter stopped unexpectedly. Try again.
 error.E_IO=Couldn't write the file. Check the free space and that the folder is writable.
 error.E_CANCELLED=The conversion was cancelled.
+donut.slice.a11y=Convert to {0}

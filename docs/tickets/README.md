@@ -62,7 +62,8 @@ Longest chain of dependencies: [03a](03a-build-spike.md) → [05](05-solution-sk
 | [28](28-limits-page.md) · [#35](https://github.com/AndreaAzzarello/kalei/issues/35) | Settings: Limits page | 14a, 24 | S | S2 | ready-for-agent | – |
 | [25](25-localisation-and-error-catalogue.md) · [#32](https://github.com/AndreaAzzarello/kalei/issues/32) | Localisation completeness and the message catalogue | 10b, 14b, 15, 24, 27, 28 | M | S10 | ready-for-agent | – |
 | [37](37-advanced-panel.md) · [#44](https://github.com/AndreaAzzarello/kalei/issues/44) | Advanced panel: options for the pair, reset, CSV overrides | 09b, 10b, 20a, 22 | M | S9 | ready-for-agent | – |
-| [29](29-accessibility-pass.md) · [#36](https://github.com/AndreaAzzarello/kalei/issues/36) | Accessibility pass | 12b, 14b, 15, 24, 28, 37 | M | none | ready-for-agent | yes |
+| [29](29-accessibility-pass.md) · [#36](https://github.com/AndreaAzzarello/kalei/issues/36) | Accessibility pass | 12b, 14b, 15, 24, 28, 37, 41 | M | none | ready-for-agent | yes |
+| [41](41-high-contrast.md) · [#81](https://github.com/AndreaAzzarello/kalei/issues/81) | Windows high-contrast themes for the whole App | 12b, 14b | M | none | ready-for-agent | yes |
 
 ## Release
 | # | Title | Blocked by | Size | Rules | Status | Manual check |
@@ -70,7 +71,7 @@ Longest chain of dependencies: [03a](03a-build-spike.md) → [05](05-solution-sk
 | [30](30-portable-zip-sums-notices.md) · [#37](https://github.com/AndreaAzzarello/kalei/issues/37) | Portable ZIP, provisional SHA256SUMS, third-party notices and About | 03a, 10a, 39 | M | S6 | ready-for-agent | – |
 | [31](31-per-user-installer.md) · [#38](https://github.com/AndreaAzzarello/kalei/issues/38) | Per-user installer, clean uninstall, final size and antivirus checks | 01, 03a, 03b, 07b, 30 | M | S1, S5 | needs-owner-hardware | – |
 | [32](32-code-signing-and-final-sums.md) · [#39](https://github.com/AndreaAzzarello/kalei/issues/39) | Code signing, only if confirmed, and the final SHA256SUMS | 31, 03b | S | none | needs-owner-hardware | – |
-| [33](33-final-verification.md) · [#40](https://github.com/AndreaAzzarello/kalei/issues/40) | Final verification: the S1–S12 gate and a release dry run | 07c, 13, 14b, 16, 17, 18, 22, 23, 25, 26, 27, 29, 32, 37 | L | S1–S12 | needs-owner-hardware | – |
+| [33](33-final-verification.md) · [#40](https://github.com/AndreaAzzarello/kalei/issues/40) | Final verification: the S1–S12 gate and a release dry run | 07c, 13, 14b, 16, 17, 18, 22, 23, 25, 26, 27, 29, 32, 37, 41 | L | S1–S12 | needs-owner-hardware | – |
 | [38](38-native-aot-trial.md) · [#51](https://github.com/AndreaAzzarello/kalei/issues/51) | Native AOT trial on a GitHub Actions Windows runner | 05, 30, 39 | S | none | ready-for-agent | – |
 | [39](39-ci-github-actions.md) · [#52](https://github.com/AndreaAzzarello/kalei/issues/52) | CI on GitHub Actions: build, test, format and trimming checks on every push and PR | 05 | S | S6, S10 | ready-for-agent | – |
 
@@ -107,7 +108,7 @@ Every one of the 65 [user stories](../spec/1.0-windows.md#user-stories) is deliv
 | 14 | [12b](12b-in-app-donut-host.md) |
 | 15 | [12b](12b-in-app-donut-host.md) |
 | 16 | [12b](12b-in-app-donut-host.md) |
-| 17 | [12b](12b-in-app-donut-host.md), [29](29-accessibility-pass.md) |
+| 17 | [12b](12b-in-app-donut-host.md), [29](29-accessibility-pass.md), [41](41-high-contrast.md) |
 | 18 | [12a](12a-donut-control.md), [29](29-accessibility-pass.md) |
 | 19 | [12b](12b-in-app-donut-host.md) |
 | 20 | [11](11-donut-library.md) |
@@ -149,8 +150,8 @@ Every one of the 65 [user stories](../spec/1.0-windows.md#user-stories) is deliv
 | 56 | [28](28-limits-page.md) |
 | 57 | [24](24-settings-and-persistence.md) |
 | 58 | [29](29-accessibility-pass.md) |
-| 59 | [29](29-accessibility-pass.md) |
-| 60 | [10a](10a-main-window-file-card.md), [29](29-accessibility-pass.md) |
+| 59 | [29](29-accessibility-pass.md), [41](41-high-contrast.md) |
+| 60 | [10a](10a-main-window-file-card.md), [29](29-accessibility-pass.md), [41](41-high-contrast.md) |
 | 61 | [31](31-per-user-installer.md) |
 | 62 | [30](30-portable-zip-sums-notices.md) |
 | 63 | [30](30-portable-zip-sums-notices.md) |
