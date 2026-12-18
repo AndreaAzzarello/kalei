@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-18 — Ticket 12a, checks before the push
+- Warm start on the PC, shipped App (trimmed, ReadyToRun) of `main` and of this branch, interleaved, 10 rounds after one warm-up each: second frame median 479.1 ms on main (min 465.4, max 513.3), 477.3 ms on the branch (min 467.2, max 483.2): -1.9 ms, -0.4 %, under the limit (30 ms or 5 %). Complete start median 517.5 and 515.8 ms. Nothing creates the Donut at start, and the trimmer leaves `DonutView` out of the shipped build, so this figure and the trim check prove nothing about the control: the publish of 12b will.
+- Build with warnings as errors, format check, whole suite (1008 tests) and both publishes with warnings as errors, run on the last commit before the push.
+
 ## 2026-12-18 — Ticket 12a, step 5: size in a larger container, pointer under the opening scale
 - Found by the advisor and confirmed by a failing test: with Stretch alignment the view took the size of its container, so the opening scaled about the wrong point. The view now keeps its own size and is centred.
 - The first plan said the hit-test would use the final geometry while the Donut opens. A test shows that the pointer is mapped through the scale (what is hit is what is drawn); the note in ticket 12a is corrected. The Slice index cannot jump, because the scale does not move the angles.
