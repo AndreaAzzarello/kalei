@@ -183,6 +183,50 @@ public sealed class DonutViewTests
         window.Close();
     });
 
+    // ---- size, scale and accent ----
+
+    [Fact]
+    public Task In_a_larger_container_the_view_keeps_its_own_size_so_that_the_opening_scales_about_the_ring() => HeadlessApp.RunAsync(async () =>
+    {
+        var (window, view) = await HostAsync(3, size: 300);
+        view.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+        view.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
+        window.UpdateLayout();
+
+        Assert.Equal(new Size(Side, Side), view.Bounds.Size);
+        Assert.Equal(new Point(27.5, 27.5), view.Bounds.Position); // centred: the ring's centre is the middle of the view
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_pointer_is_tested_against_the_ring_as_it_is_drawn_while_it_opens() => HeadlessApp.RunAsync(async () =>
+    {
+        var (window, view) = await HostAsync(1, size: 300);
+        view.Reveal = 0.5; // scale 0.925: the drawn outer edge is at about 111 DIP, the final one at 120
+
+        window.MouseMove(new Point(115 + 122.5, 122.5));
+
+        Assert.Null(view.HotIndex); // inside the final ring, outside the one drawn: what is seen is what is hit
+        window.MouseMove(new Point(100 + 122.5, 122.5));
+        Assert.Equal(0, view.HotIndex);
+        window.Close();
+    });
+
+    [Fact]
+    public Task When_the_accent_changes_under_a_hot_Slice_the_Slice_is_painted_again_in_the_new_accent() => HeadlessApp.RunAsync(async () =>
+    {
+        var (window, view) = await HostAsync(1, category: "other");
+        view.PointAt(new Point(122.5, 208.5));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Palette.Accent("other", false), At(Capture(window), 122, 208));
+
+        ((SolidColorBrush)Application.Current!.Resources["AccentBrush"]!).Color = Palette.Accent("image", false);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(Palette.Accent("image", false), At(Capture(window), 122, 208));
+        window.Close();
+    });
+
     // ---- opening ----
 
     [Fact]

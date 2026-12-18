@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-18 — Ticket 12a, step 5: size in a larger container, pointer under the opening scale
+- Found by the advisor and confirmed by a failing test: with Stretch alignment the view took the size of its container, so the opening scaled about the wrong point. The view now keeps its own size and is centred.
+- The first plan said the hit-test would use the final geometry while the Donut opens. A test shows that the pointer is mapped through the scale (what is hit is what is drawn); the note in ticket 12a is corrected. The Slice index cannot jump, because the scale does not move the angles.
+- A test paints a hot Slice, changes the shared accent, and sees the new accent (12b criterion 7 relies on it). Issues #17, #36 and #40 were updated to match the ticket files (12b criteria 8 and 9, ticket 41 as a blocker).
+
 ## 2026-12-18 — Ticket 12a, step 4: screenshots and review
 - `DonutShotsTests` (writes PNGs only when `KALEI_SHOTS` names a folder): n = 1, 2, 3, 5, 8, both themes, 100/150/200%, rest and hot, English and Italian, and the opening half way and at its end. 94 files looked at in the session scratchpad, not in the repo.
 - Review (ponytail), accepted: the test helper gives back the theme and the shared accent colours when its window closes; a test ties `OutlineBrush` of each theme to `Palette.Outline`; the screenshot test uses the existing `Middle` helper; the peer's name override was removed (the base class gives the same name, the test stays green). Discarded: nothing.

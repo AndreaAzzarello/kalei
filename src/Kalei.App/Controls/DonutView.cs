@@ -27,6 +27,7 @@ public sealed class DonutView : Panel
 
     private const double Pad = 2; // room for the 1 px outline of the outer edge
     private const double HubSize = 40;
+    private static readonly double Side = (2 * (Shape.OuterRadius + Pad)) + 1;
     private const double StartScale = 0.85;
 
     private static readonly Animation Opening = new()
@@ -100,7 +101,10 @@ public sealed class DonutView : Panel
     /// <summary>The centre of the ring: half a DIP past the whole margin, so that the outline at twelve, three, six and nine o'clock falls on whole pixels at 100% and 200%.</summary>
     private Point Centre { get; } = new(Shape.OuterRadius + Pad + 0.5, Shape.OuterRadius + Pad + 0.5);
 
-    /// <summary>Tells the Donut where the cursor is, in its own coordinates (null: nowhere). The host calls it during a drag; the pointer calls it when the cursor moves over the view.</summary>
+    /// <summary>
+    /// Tells the Donut where the cursor is (null: nowhere). The point is in the coordinates of this view (a host takes it with <c>e.GetPosition(donut)</c>,
+    /// which already follows the opening scale: while it opens, what is hit is what is drawn). The host calls it during a drag; the pointer calls it when the cursor moves over the view.
+    /// </summary>
     public void PointAt(Point? point)
     {
         var next = point is { } p ? _face?.HitTest(p.X - Centre.X, p.Y - Centre.Y) ?? -1 : -1;
@@ -160,8 +164,7 @@ public sealed class DonutView : Panel
             child.Measure(child is DonutSlice slice ? slice.Frame.Size : new Size(HubSize, HubSize));
         }
 
-        var side = (2 * (Shape.OuterRadius + Pad)) + 1;
-        return new Size(side, side);
+        return new Size(Side, Side);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -172,7 +175,7 @@ public sealed class DonutView : Panel
             slice.Arrange(slice.Frame);
         }
 
-        return finalSize;
+        return new Size(Side, Side); // not finalSize: in a larger container the view keeps its size and is centred, so its centre stays the centre of the ring
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
