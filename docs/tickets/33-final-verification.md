@@ -2,7 +2,7 @@
 
 - **Status**: needs-owner-hardware
 - **Size**: L
-- **Blocked by**: [07c](07c-network-canary.md), [13](13-probe-and-preview.md), [14b](14b-batch-window.md), [16](16-images-avif-gif.md), [17](17-images-bmp-ico.md), [18](18-images-heic-via-wic.md), [22](22-json-tabular.md), [23](23-text-module.md), [25](25-localisation-and-error-catalogue.md), [26](26-logging-policy.md), [27](27-browser-drops-and-origin-mark.md), [29](29-accessibility-pass.md), [32](32-code-signing-and-final-sums.md), [37](37-advanced-panel.md)
+- **Blocked by**: [07c](07c-network-canary.md), [13](13-probe-and-preview.md), [14b](14b-batch-window.md), [16](16-images-avif-gif.md), [17](17-images-bmp-ico.md), [18](18-images-heic-via-wic.md), [22](22-json-tabular.md), [23](23-text-module.md), [25](25-localisation-and-error-catalogue.md), [26](26-logging-policy.md), [27](27-browser-drops-and-origin-mark.md), [29](29-accessibility-pass.md), [32](32-code-signing-and-final-sums.md), [37](37-advanced-panel.md), [41](41-high-contrast.md)
 - **Rules**: S1–S12
 - **Stories**: 43 ([user stories](../spec/1.0-windows.md#user-stories))
 - **Spec**: [1.0 Windows spec](../spec/1.0-windows.md)

@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-18 — Ticket 12a, step 1: documents
+- Ticket 12a: notes from the plan (no keyboard or focus in the control, by owner decision; values; hover during opening uses the final geometry; manual checks move to 12b). Ticket 12b: criteria 8 (keyboard reaches every Format in the main window) and 9 (by-eye, live animation and Narrator checks carried over from 12a).
+- New ticket 41 (issue #81): Windows high-contrast themes for the whole App, before the 1.0 release; it blocks 29 and 33, and the README, the traceability and the issue are updated.
+- Design brief: new `outline` token for the Slice border (light `#86868E`, dark `#6B6B74`), the Donut measures (52 and 120 DIP, gap 4 degrees), and the rule that Format labels are upper case because the Bricolage subset has only A-Z ("WebP" in the brief became "WEBP", as the App shows it).
+
 ## 2026-12-16 — Ticket 11, review and checks
 - Review (ponytail): accepted the rename of one test whose name described the wrong case; left as they are, on purpose, the lists exposed behind `IReadOnlyList` (nobody casts them, the hit-test reads only the count) and the 10,000-file test (checks the answer, cannot prove linear cost; no timer by the owner's rule).
 - Warm start on the PC, shipped App (trimmed, ReadyToRun) of `main` and of this branch, interleaved, 10 rounds: second frame median 475.9 ms on main, 481.2 ms on the branch (+5.3 ms, +1.1 %), under the limit (30 ms or 5 %). The App does not call Donut yet, and the trimmer leaves `Kalei.Donut.dll` out of both builds.

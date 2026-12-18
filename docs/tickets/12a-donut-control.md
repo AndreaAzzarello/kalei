@@ -16,3 +16,10 @@ The Avalonia control that draws the Donut from the library, ready to be hosted b
 2. Opening is a 160 ms scale and fade; with Windows "Reduce animations" on, or Kalei's "Colour transition" off (the switch arrives in ticket [24](24-settings-and-persistence.md)), it is instant.
 3. Text contrast is at least 4.5:1 and graphics contrast at least 3:1 in both themes (measured).
 4. Every Slice has a screen-reader name.
+
+## Notes from the plan (2026-12-18)
+- **No keyboard in the control, by owner decision.** The control and its Slices are never focusable and not in the tab order, so the Donut cannot trap the keyboard (during an OLE drag the focus stays with the source anyway). The keyboard and screen-reader way to every Format is the main window's list ([12b](12b-in-app-donut-host.md) criterion 8). Each Slice is still a UIA `ListItem` with a localised name ("Convert to WEBP") and "n of N", for people who explore with a screen reader. States: rest, hot (hover) and opening; pressed, selected, focused and disabled are out (disabled arrives in 1.1, D4).
+- **Values** (design brief, Donut): radii 52 and 120 DIP, gap 4 degrees, labels 16 px SemiBold; new token `outline` for the 1 px Slice border (the brief's old line colour is 1.3:1 on bg).
+- **Hover while opening:** the hit-test uses the final geometry even while the scale runs from 0.85 to 1. This is wanted: the hot Slice must not jump when the animation ends.
+- **High contrast** is not in this ticket: it is ticket [41](41-high-contrast.md) for the whole App. Here the Donut never relies on colour alone: every Slice has its text label and its outline.
+- **Manual checks move to [12b](12b-in-app-donut-host.md)** (criterion 9), where the control has a host: by eye, the live animation, Narrator. Here: headless screenshots (n = 1, 2, 3, 5, 8, both themes, 100/150/200%, mid-opening and final frames) and measured contrast.
