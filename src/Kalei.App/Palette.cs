@@ -16,7 +16,7 @@ public static class Palette
     public static Color OnAccent(bool dark) => dark ? Color.Parse("#151518") : Color.Parse("#FFFFFF");
 
     /// <summary>The 1 px outline of a Donut Slice: a graphic at 3:1 or more on bg and on surface, never for text, never with opacity (design brief).</summary>
-    public static Color Outline(bool dark) => dark ? Color.Parse("#6B6B74") : Color.Parse("#86868E");
+    public static Color Outline(bool dark) => dark ? Color.Parse("#6D6D76") : Color.Parse("#86868E");
 
     public static Color Error(bool dark) => dark ? Color.Parse("#FF8A80") : Color.Parse("#B3261E");
 

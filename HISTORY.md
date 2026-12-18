@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-18 — Ticket 12a, step 3: the Donut control (drawing, hover, opening, names)
+- `DonutView` (a list for a screen reader) and `DonutSlice` (a list item, "Convert to WEBP", "n of N"; strings `donut.slice.a11y`). Geometry only from `Slice` and `DonutShape` of Kalei.Donut; radii 52 and 120, gap 4 degrees in one place (`DonutView.Shape`). Never focusable, not in the tab order. Not created by the App yet, so nothing changes at start.
+- Tests: for n = 1, 2, 3, 5 and 8 every point of a 0.5 DIP grid is in the drawn Slice if and only if `HitTest` says so (a mutation of the geometry makes 14 of the 28 tests fail); hover; opening (instant with the flag off, a rising fade and scale from 0 with it on, hidden at once, no blink at the end); screen-reader tree; every label letter is in the font subset; pixels: the hot Slice is the exact accent and its label reads at 4.5:1 or more for every Category in both themes, the outline at 3:1 or more.
+- Found: `FormattedText.DrawText` allocates 2.6 KB a call inside Avalonia; `TextLayout.Draw` allocates 96 bytes. The Slice uses `TextLayout`, and the allocation test compares it with the same bare Avalonia calls (the Slice adds nothing). Skia dims the single pixel at the top of a 1 px circle (2.3:1 on the light theme); the test measures the pixels on both sides of it.
+- The dark outline is `#6D6D76` (3.56:1 on bg, 3.20 on surface): with `#6B6B74` the line pixel (anti-aliased about 3% toward the surface) fell below 3:1 on the surface.
+
 ## 2026-12-18 — Ticket 12a, step 2: outline token and one name for a Format
 - `Palette.Outline` and `OutlineBrush` (light `#86868E`, dark `#6B6B74`): tested at 3:1 or more on bg and on surface in both themes, between 3.2 and 3.6 on bg, full colour. Light 3.32 on bg and 3.61 on surface; dark 3.45 and 3.11.
 - `Localizer.FormatName` is the single place that turns a Format id into its label; the file card, the target list and the mismatch notice use it (same text as before), and the Donut will too.

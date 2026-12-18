@@ -54,3 +54,4 @@ error.E_PROTOCOL=Il convertitore si è fermato in modo imprevisto. Riprova.
 error.E_CRASH=Il convertitore si è fermato in modo imprevisto. Riprova.
 error.E_IO=Impossibile scrivere il file. Controlla lo spazio libero e che la cartella sia scrivibile.
 error.E_CANCELLED=La conversione è stata annullata.
+donut.slice.a11y=Converti in {0}

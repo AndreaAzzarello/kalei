@@ -28,7 +28,7 @@ Surfaces and text are neutral, with a slight warmth in light mode. Contrast was 
 | `text` | `#1B1B1F` (15.8:1 on bg) | `#EDEDF0` (15.6:1) |
 | `muted` | `#5B5B63` (6.2:1) | `#A3A3AD` (7.3:1) |
 | `on-accent` | `#FFFFFF` | `#151518` |
-| `outline` | `#86868E` (3.3:1 on bg, 3.6:1 on surface) | `#6B6B74` (3.5:1 on bg, 3.1:1 on surface) |
+| `outline` | `#86868E` (3.3:1 on bg, 3.6:1 on surface) | `#6D6D76` (3.6:1 on bg, 3.2:1 on surface) |
 
 Category accents (ratio vs `bg` / button text `on-accent` on the accent). **Used in 1.0: image, document, spreadsheet** (plus "other" as the neutral empty state); audio, video and archive are reserved for later Modules.
 
