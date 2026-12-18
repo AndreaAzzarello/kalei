@@ -30,9 +30,11 @@ public sealed class DonutViewTests
     internal static async Task<(Window Window, DonutView View)> HostAsync(int n, bool dark = false, string language = "en", bool animations = false, string category = "image", int size = Side)
     {
         var app = Application.Current!;
+        var (theme, accent, onAccent) = (app.RequestedThemeVariant, (SolidColorBrush)app.Resources["AccentBrush"]!, (SolidColorBrush)app.Resources["OnAccentBrush"]!);
+        var (oldAccent, oldOnAccent) = (accent.Color, onAccent.Color);
         app.RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
-        ((SolidColorBrush)app.Resources["AccentBrush"]!).Color = Palette.Accent(category, dark);
-        ((SolidColorBrush)app.Resources["OnAccentBrush"]!).Color = Palette.OnAccent(dark);
+        accent.Color = Palette.Accent(category, dark);
+        onAccent.Color = Palette.OnAccent(dark);
         var view = new DonutView(new Localizer(language), () => animations)
         {
             Face = n > 0 ? FaceOf(n) : null,
@@ -40,6 +42,7 @@ public sealed class DonutViewTests
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
         };
         var window = new Window { Width = size, Height = size, Background = new SolidColorBrush(Palette.Bg(dark)), Content = view, WindowStartupLocation = WindowStartupLocation.Manual };
+        window.Closed += (_, _) => (app.RequestedThemeVariant, accent.Color, onAccent.Color) = (theme, oldAccent, oldOnAccent); // shared state goes back as it was
         window.Show();
         await Task.Yield();
         Dispatcher.UIThread.RunJobs();
@@ -49,7 +52,7 @@ public sealed class DonutViewTests
 
     private static IEnumerable<DonutSlice> SlicesOf(DonutView view) => view.Children.OfType<DonutSlice>();
 
-    private static Point Middle(DonutFace face, int slice, double radius)
+    internal static Point Middle(DonutFace face, int slice, double radius)
     {
         var s = face.Slices[slice];
         var angle = (s.StartDegrees + (s.SweepDegrees / 2)) * Math.PI / 180;
@@ -287,6 +290,17 @@ public sealed class DonutViewTests
         }
 
         window.Close();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_outline_brush_the_theme_draws_with_is_the_token_that_the_contrast_tests_measure(bool dark) => HeadlessApp.RunAsync(() =>
+    {
+        var theme = (Avalonia.Controls.ResourceDictionary)Application.Current!.Resources.ThemeDictionaries[dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light]!;
+
+        Assert.Equal(Palette.Outline(dark), ((SolidColorBrush)theme["OutlineBrush"]!).Color);
+        return Task.CompletedTask;
     });
 
     [Fact]

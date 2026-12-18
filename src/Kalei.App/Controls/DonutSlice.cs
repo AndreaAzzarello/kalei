@@ -223,7 +223,5 @@ internal sealed class DonutPeer(Control owner, AutomationControlType type) : Con
 {
     protected override AutomationControlType GetAutomationControlTypeCore() => type;
 
-    protected override string? GetNameCore() => AutomationProperties.GetName(Owner);
-
     protected override bool IsKeyboardFocusableCore() => false;
 }

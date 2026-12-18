@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-18 — Ticket 12a, step 4: screenshots and review
+- `DonutShotsTests` (writes PNGs only when `KALEI_SHOTS` names a folder): n = 1, 2, 3, 5, 8, both themes, 100/150/200%, rest and hot, English and Italian, and the opening half way and at its end. 94 files looked at in the session scratchpad, not in the repo.
+- Review (ponytail), accepted: the test helper gives back the theme and the shared accent colours when its window closes; a test ties `OutlineBrush` of each theme to `Palette.Outline`; the screenshot test uses the existing `Middle` helper; the peer's name override was removed (the base class gives the same name, the test stays green). Discarded: nothing.
+- Whole suite: 1005 tests green.
+
 ## 2026-12-18 — Ticket 12a, step 3: the Donut control (drawing, hover, opening, names)
 - `DonutView` (a list for a screen reader) and `DonutSlice` (a list item, "Convert to WEBP", "n of N"; strings `donut.slice.a11y`). Geometry only from `Slice` and `DonutShape` of Kalei.Donut; radii 52 and 120, gap 4 degrees in one place (`DonutView.Shape`). Never focusable, not in the tab order. Not created by the App yet, so nothing changes at start.
 - Tests: for n = 1, 2, 3, 5 and 8 every point of a 0.5 DIP grid is in the drawn Slice if and only if `HitTest` says so (a mutation of the geometry makes 14 of the 28 tests fail); hover; opening (instant with the flag off, a rising fade and scale from 0 with it on, hidden at once, no blink at the end); screen-reader tree; every label letter is in the font subset; pixels: the hot Slice is the exact accent and its label reads at 4.5:1 or more for every Category in both themes, the outline at 3:1 or more.
