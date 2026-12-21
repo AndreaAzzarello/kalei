@@ -44,7 +44,9 @@ Cosa misura
 -----------
 Dal primo drag-enter sulla finestra al secondo frame, mediana e massimo di 10 giri, in millisecondi (soglia: 100 ms
 per entrambi). Metodo del ticket 04: un PROCESSO NUOVO a ogni giro (il primo drag-enter del processo e' quello a freddo:
-crea anche la ciambella, che nasce al primo drag), cache dei file calda; niente riavvii, perche' a ogni giro serve la mano.
+crea anche la ciambella, che nasce al primo drag); niente riavvii (decisione del titolare: il criterio 7 misura la reazione al
+drag, non l'avvio a freddo). Il primo giro dopo la copia (file freddi, Defender) e' riportato a parte nel report, insieme
+alla mediana degli altri giri; il verdetto vale per tutti i 10 giri validi.
 "Kalei.App.exe --drag-marks <file>" scrive una riga di tempi dopo il secondo frame; nessun percorso, nessun nome.
 
 Sulla VM (la stessa copia del kit di 10a, rifatta dal branch)

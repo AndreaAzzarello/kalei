@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-21 — Ticket 12b, VM method decided, flaky ring test
+- Owner decision for criterion 7: the method of ticket 04 (a new process for each of the 10 runs, no reboots), because it measures the reaction to the drag and not the cold start. `drag.ps1` now reports the first run after the copy (cold files, Defender) on its own, with the median of the other runs; the verdict is on all 10 valid runs. Kit text and the ticket note updated.
+- The ring click test did not fail again: 0 failures in 50 runs alone, 10 of the App namespace and 10 of the whole suite (the suite also failed on other tests under load: see #79, comment added with the exact message and frequency). The test already settles the layout and says what it hit.
+- Warm start not measured again: the CPU load was 55 to 66 % (another program), over the 15 % the owner asked for.
+
 ## 2026-12-21 — Ticket 12b, CI of PR #84: the ring click test
 - The `build` check failed once on `A_click_on_the_ring_cancels_and_a_click_anywhere_else_goes_through_to_the_window_buttons`: the point at the centre of the Cancel button hit the scroll area, not the button. It passes alone and in the whole App namespace here (Debug and Release, 3 runs), so the cause is not known; the test now lets the layout settle (three passes: the focus brings the button into view) and its failure messages give the bounds and the element hit.
 

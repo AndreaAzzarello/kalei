@@ -3,8 +3,9 @@
 # Usage (normal PowerShell, in the kit folder copied to C:\KaleiStart):
 #     Set-ExecutionPolicy -Scope Process Bypass
 #     .\drag.ps1
-# Method of ticket 04 (W10): a NEW PROCESS for every run, the first drag-enter of that process is the cold one (it also creates the Donut, which is
-# made at the first drag), warm file cache. Kalei.App.exe --drag-marks <file> writes one JSON line after the second frame of the first drag-enter.
+# Method of ticket 04 (W10), confirmed by the owner for 12b: a NEW PROCESS for every run, the first drag-enter of that process is the cold one (it also
+# creates the Donut, which is made at the first drag), no reboots, because criterion 7 measures the reaction to the drag and not the cold start. The first
+# run after the copy (cold files, Defender) is reported on its own. Kalei.App.exe --drag-marks <file> writes one JSON line after the second frame of the first drag-enter.
 # For each run: wait for the window, drag ONE picture file from Explorer over the window, keep the pointer over it,
 # then let go or press Esc. About 3 seconds after the drag-enter the script closes the App by itself and starts the next run.
 # Other modes:  .\drag.ps1 -Report   (write the report from the rows collected so far)
@@ -62,22 +63,27 @@ function Write-Report {
     $all = @()
     if (Test-Path -LiteralPath $Rows) { $all = @(Get-Content -LiteralPath $Rows | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json }) }
     $ok = @($all | Where-Object { $_.ok })
+    $first = @($ok | Where-Object { $_.n -eq 1 })     # the first run after the copy: cold files, Defender scanning the new binaries; reported on its own
+    $rest = @($ok | Where-Object { $_.n -ne 1 })
     $f2 = @($ok | ForEach-Object { [double]$_.frame2Ms })
     $f1 = @($ok | ForEach-Object { [double]$_.frame1Ms })
     $median = Get-Median $f2
     $max = if ($f2.Count) { ($f2 | Measure-Object -Maximum).Maximum } else { [double]::NaN }
     $under = @($f2 | Where-Object { $_ -le $LimitMs }).Count
+    $restMedian = Get-Median @($rest | ForEach-Object { [double]$_.frame2Ms })
+    $firstMs = if ($first.Count) { [double]$first[0].frame2Ms } else { [double]::NaN }
     $verdict = if ($ok.Count -ge 10 -and $median -le $LimitMs -and $max -le $LimitMs) { 'RISPETTATO' } else { 'NON dimostrato' }
     $lines = @(
         'Kalei - ticket 12b, criterio 7 (W10), bordo acceso',
         ('Giri validi: {0} su {1} (servono 10)' -f $ok.Count, $all.Count),
         ('Secondo frame dal primo drag-enter: mediana {0} ms, massimo {1} ms (soglia {2} ms), {3} su {4} sotto la soglia' -f $median, $max, $LimitMs, $under, $ok.Count),
         ('Primo frame: mediana {0} ms' -f (Get-Median $f1)),
+        ('Primo giro dopo la copia (file freddi, Defender), a parte: secondo frame {0} ms; mediana degli altri giri {1} ms' -f $firstMs, $restMedian),
         ('Verdetto: {0}' -f $verdict),
         'Metodo: processo nuovo per ogni giro, primo drag-enter del processo (crea anche la ciambella), cache dei file calda.'
     )
     $lines | Set-Content -LiteralPath (Join-Path $Out 'report-12b.txt') -Encoding ASCII
-    [pscustomobject]@{ valid = $ok.Count; runs = $all.Count; frame2MedianMs = $median; frame2MaxMs = $max; limitMs = $LimitMs; verdict = $verdict; rows = $all } |
+    [pscustomobject]@{ valid = $ok.Count; runs = $all.Count; frame2MedianMs = $median; frame2MaxMs = $max; firstRunAfterCopyMs = $firstMs; frame2MedianWithoutFirstMs = $restMedian; limitMs = $LimitMs; verdict = $verdict; rows = $all } |
         ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $Out 'report-12b.json') -Encoding ASCII
     $lines | ForEach-Object { Write-Host $_ }
 }
