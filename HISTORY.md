@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-21 — Ticket 12b, checks before the push
+- Build with warnings as errors, format check, whole suite (1080 tests) and both publishes with warnings as errors, run on the last code commit before the push.
+- Size of the shipped App folder (without the Worker), `main` against this branch: 167,144,913 against 167,264,722 bytes (+119,809, +0.07 %). `Kalei.Donut.dll` (28,672 bytes) is now in the build and `Kalei.App.dll` is 69,632 bytes larger: the trimmer keeps the Donut now that the window uses it.
+- Warm start on the PC, shipped App of `main` and of this branch, interleaved, after one warm-up each. **The machine was loaded by another program (about 70 % CPU), so the whole-start figures do not settle the limit**: second frame, difference branch minus main: -15.1 ms (10 rounds, an earlier build), +79.6 ms (10 rounds) and +43.5 ms (20 rounds; -63 ms in its first half, +23 ms in its second), medians between 830 and 1,020 ms against 479 ms of 12a on a quiet machine. By phase (20 rounds, medians): window creation +7.9 ms, to the window open +4.3 ms, to the first frame +0.4 ms, to the second frame +1.4 ms: about +14 ms, under the limit (30 ms or 5 %). The overlay, the ring and their texts are built with the window; the Donut itself is made at the first drag. To be measured again on a quiet machine (and by the W7 method on the VM); if it is over, the overlay and the ring become code created at the first drag.
+- Documents only in this commit.
+
 ## 2026-12-21 — Ticket 12b, step 5: advisor fixes (static state, a load during a drag, the start path)
 - Found by the advisor: the window read the static `StartupMarks.DragFile` and marked every first drag, so parallel window tests could write into each other's report and fill the 16-mark table (the failure of #78). The marks file is now a constructor parameter (`App` passes `StartupMarks.DragFile`, the tests pass their own); a window with no file makes no `Mark` call at all.
 - A card that finishes loading while a second file is over the window no longer clears the edge or fades the accent under the drag (the drag owns both until it ends, then they come back from the model). A test with a gated inspector fails without the guard.
