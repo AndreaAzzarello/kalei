@@ -276,6 +276,9 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         Show(info, start);
     }
 
+    /// <summary>A drag was refused (ticket 12b): says why in plain words. The state and the card stay as they are. <c>null</c> takes the sentence away.</summary>
+    public void Refuse(string? key) => DropMessage = key is null ? null : text[key];
+
     /// <summary>Back to the Drop zone.</summary>
     public void Remove()
     {

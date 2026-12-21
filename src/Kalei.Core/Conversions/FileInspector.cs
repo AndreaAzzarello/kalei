@@ -118,6 +118,26 @@ public sealed class FileInspector(ISandboxLauncher launcher, ModuleCatalog catal
         }
     }
 
+    /// <summary>
+    /// The Format of a file from its first 64 KB at most (S3), for a file the user is still dragging (ticket 12b): opened read-only with every share
+    /// allowed and closed at once, so nothing stays locked while the drag goes on. Null if the file cannot be read (locked, denied, gone, a share that does
+    /// not answer): the Donut then offers nothing, and the drop takes the normal way. Blocking: call it off the UI thread.
+    /// </summary>
+    public static DetectionResult? Sniff(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1);
+            var header = new byte[HeaderDetector.MaxHeaderBytes];
+            var read = HeaderReader.Read(stream, header);
+            return FormatDetection.Classify(header.AsSpan(0, read), Path.GetExtension(path));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The Format and the size of a Source from its first 64 KB at most (S3). Shared with the Conversion.</summary>
     internal static (DetectionResult Detected, long Length) ReadHeader(string path)
     {

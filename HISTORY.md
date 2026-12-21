@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-21 — Ticket 12b, step 1: what a drag may carry, where the Donut goes, the header read of a file in the air
+- Plan decisions: one header read per drag, in DragEnter, off the UI thread (criteria 1 and 7 need the Format before the drop; DragOver does no I/O); one file at a time, a folder, several files and a shortcut (`.lnk`, `.url`) refused with a message (one text key each, so ticket 14a can replace them); text, web links and virtual files (they do not advertise the file format) ignored.
+- `FileInspector.Sniff`: first 64 KB with every share allowed, closed at once, any I/O or access error gives null ("Format unknown", no Slice, the drop takes the normal path). Tests: a locked file, a file open for writing, no lock left behind, a path over 260 characters with Unicode, a folder, a bad name, a host that does not exist.
+- `DropCheck.Of` and `DropCheck.Place` (centred on the cursor, 4 DIP from the edges, limits rounded inwards to whole device pixels at 100, 125, 150 and 200%); `MainViewModel.Refuse(key)` (null clears; state and card untouched); strings in English and Italian.
+- Step 0 on the headless platform: a drag with real files works (`window.DragDrop`), including a Unicode path. Found: Enter and Leave are raised again every time the cursor passes from one child element to another, even with AllowDrop on the root only, so a Leave must wait one dispatcher turn to tell a real exit; and a Drop is delivered even after a DragOver answered None, so the Drop checks the drag again.
+
 ## 2026-12-18 — Ticket 12a, checks before the push
 - Warm start on the PC, shipped App (trimmed, ReadyToRun) of `main` and of this branch, interleaved, 10 rounds after one warm-up each: second frame median 479.1 ms on main (min 465.4, max 513.3), 477.3 ms on the branch (min 467.2, max 483.2): -1.9 ms, -0.4 %, under the limit (30 ms or 5 %). Complete start median 517.5 and 515.8 ms. Nothing creates the Donut at start, and the trimmer leaves `DonutView` out of the shipped build, so this figure and the trim check prove nothing about the control: the publish of 12b will.
 - Build with warnings as errors, format check, whole suite (1008 tests) and both publishes with warnings as errors, run on the last commit before the push.
