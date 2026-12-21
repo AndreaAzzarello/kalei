@@ -28,14 +28,12 @@ public sealed partial class MainWindow
     /// <summary>The header read of a file in the air; tests hold it to see the window before the Format is known.</summary>
     internal Func<string, Kalei.Core.Detection.DetectionResult?> Sniffer { get; set; } = FileInspector.Sniff;
 
-    private int _dragIds, _leaveToken, _dropIds;
+    private int _leaveToken, _dropIds;
     private bool _refusalShown, _ringArmed, _dragMarked;
 
     /// <summary>What the window knows of the drag in progress.</summary>
-    private sealed class Drag(int id, DropCheck check)
+    private sealed class Drag(DropCheck check)
     {
-        public int Id { get; } = id;
-
         public DropCheck Check { get; } = check;
 
         /// <summary>The Format the header says, once known: the Slices were laid out for it.</summary>
@@ -104,7 +102,8 @@ public sealed partial class MainWindow
             chosen = donut.HotIndex is { } hot ? face.Slices[hot].Format : null;
         }
 
-        End();
+        var taken = drag?.Check.Accepted == true && !model.IsBusy;
+        End(restoreAccent: !taken); // a file about to load keeps the accent of the drag: putting the old one back would flash it before the fade to the new one
 
         // The platform may deliver a Drop after a DragOver said no, and a Drop may come with no Enter before it: look at the drag again.
         var check = model.IsBusy ? new DropCheck(null, "drop.refused.busy") : drag?.Check ?? DropCheck.Of(e.DataTransfer);
@@ -122,6 +121,7 @@ public sealed partial class MainWindow
         var at = e.GetPosition(Root);
         var id = ++_dropIds;
         await model.LoadAsync(path);
+        SetLookBack(); // the card's own Category now (the same colour in the usual case, so nothing moves; the neutral one if the file did not load)
 
         // A Slice was chosen: only if the file is still what the Slices were made for, and the card has the target. Otherwise the drop is just a drop.
         if (id != _dropIds || chosen is null || drag?.Format is not { } sniffed || model.State is not (MainState.FileDropped or MainState.TargetChosen)
@@ -149,7 +149,7 @@ public sealed partial class MainWindow
 
         ClearRefusal();
         var check = model.IsBusy ? new DropCheck(null, "drop.refused.busy") : DropCheck.Of(e.DataTransfer);
-        var drag = _drag = new Drag(++_dragIds, check);
+        var drag = _drag = new Drag(check);
         if (!check.Accepted || !CanCopy(e))
         {
             e.DragEffects = DragDropEffects.None;
@@ -240,14 +240,21 @@ public sealed partial class MainWindow
         EdgeBorder.BorderBrush = (IBrush)Application.Current!.Resources["AccentBrush"]!;
     }
 
-    private void End()
+    private void End(bool restoreAccent = true)
     {
         _drag = null;
         DragOverlay.IsVisible = false;
         DragNote.IsVisible = false;
         DropEdge.StrokeThickness = 2;
         _donut?.PointAt(null);
-        SetLookBack();
+        if (restoreAccent)
+        {
+            SetLookBack();
+        }
+        else
+        {
+            ApplyEdge();
+        }
     }
 
     private void SetLookBack()

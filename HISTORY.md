@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-21 — Ticket 12b, step 4: review fixes
+- Review (ponytail), accepted: a release on a file that will load no longer puts the old accent back before the fade to the new one (it flashed the neutral accent for a moment; a test records every colour of the brush and fails with the old code); the accent is set from the card once the load ends. Unused drag counter and id removed. Discarded: nothing.
+- Left as it is, on purpose: `OnDrop` is `async void` as the handler before it was (`LoadAsync` and `ConvertAsync` catch what the Core throws); the two internal test seams of the window (`Reading`, `Sniffer`).
+
 ## 2026-12-21 — Ticket 12b, step 3: ring contrast, screenshots, W10 marks and kit, documents
 - Ring: `ProgressRingTests` measure the pixels (arc and track at 3:1 or more against bg, both themes, the four Categories; the arc is the accent, the rest the track; without a progress the full track; complete the full arc). Screenshots of the hosted Donut (`DragShotsTests`, only with `KALEI_SHOTS`): analysing, a Slice hot, a refused drag, the ring with and without a progress, English and Italian, both themes; looked at in the session scratchpad, not in the repo.
 - W10: `--drag-marks <file>` (`StartupMarks.DragFile`, `DragFileFrom`) writes one JSON line with `dragEnter`, `dragFrame1` and `dragFrame2` after the second frame of the first drag-enter of the process; with no argument the only cost at start is one pattern test of the arguments. `tests/startup-kit/drag.ps1` runs 10 new processes with the owner's hand (method of ticket 04, no reboots) and writes `report-12b`; `build-kit.ps1` copies it.

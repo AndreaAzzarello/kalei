@@ -359,6 +359,26 @@ public sealed class DragWindowTests
     }));
 
     [Fact]
+    public Task A_drop_does_not_flash_the_old_accent_between_the_drag_and_the_new_card() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, _) =>
+    {
+        var (data, _) = await EnterAsync(window);
+        List<Color> seen = [];
+        var brush = (SolidColorBrush)Application.Current!.Resources["AccentBrush"]!;
+        brush.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == SolidColorBrush.ColorProperty)
+            {
+                seen.Add(brush.Color);
+            }
+        };
+        Send(window, RawDragEventType.Drop, new Point(6, 6), data);
+        await StateAsync(model, s => s != MainState.Empty);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain(Palette.Accent("other", false), seen);
+        Assert.Equal(Palette.Accent("image", false), Accent());
+    }));
+
+    [Fact]
     public Task If_the_file_is_not_what_the_Slices_were_made_for_the_release_only_loads_it() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, converter) =>
     {
         var (data, donut) = await EnterAsync(window); // the header said PNG, the inspector will say GIF
