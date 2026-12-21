@@ -312,9 +312,17 @@ public sealed class DragWindowTests
         var overlay = Named<Canvas>(window, "DragOverlay");
         Assert.False(overlay.IsHitTestVisible);
         var cancel = Named<Button>(window, "CancelButton");
+        for (var pass = 0; pass < 3; pass++) // the scroll area may need more than one pass to settle (focus brings the button into view)
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+
         var onButton = cancel.TranslatePoint(new Point(cancel.Bounds.Width / 2, cancel.Bounds.Height / 2), window)!.Value;
-        Assert.Contains(cancel, ((Visual)window.InputHitTest(onButton)!).GetSelfAndVisualAncestors());
-        Assert.DoesNotContain(ring, ((Visual)window.InputHitTest(onButton)!).GetSelfAndVisualAncestors());
+        var hit = (Visual)window.InputHitTest(onButton)!;
+        Assert.True(cancel.IsEffectivelyVisible && cancel.Bounds.Width > 0, $"Cancel: visible={cancel.IsEffectivelyVisible} bounds={cancel.Bounds} state={model.State} window={window.Bounds}");
+        Assert.True(hit.GetSelfAndVisualAncestors().Contains(cancel), $"hit {hit.GetType().Name} at {onButton} bounds of Cancel {cancel.Bounds}, ring {Named<Button>(window, "CancelRing").Bounds}");
+        Assert.DoesNotContain(ring, hit.GetSelfAndVisualAncestors());
 
         var onRing = ring.TranslatePoint(new Point(24, 24), window)!.Value;
         window.MouseDown(onRing, MouseButton.Left);

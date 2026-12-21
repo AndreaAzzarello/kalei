@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-21 — Ticket 12b, CI of PR #84: the ring click test
+- The `build` check failed once on `A_click_on_the_ring_cancels_and_a_click_anywhere_else_goes_through_to_the_window_buttons`: the point at the centre of the Cancel button hit the scroll area, not the button. It passes alone and in the whole App namespace here (Debug and Release, 3 runs), so the cause is not known; the test now lets the layout settle (three passes: the focus brings the button into view) and its failure messages give the bounds and the element hit.
+
 ## 2026-12-21 — Ticket 12b, checks before the push
 - Build with warnings as errors, format check, whole suite (1080 tests) and both publishes with warnings as errors, run on the last code commit before the push.
 - Size of the shipped App folder (without the Worker), `main` against this branch: 167,144,913 against 167,264,722 bytes (+119,809, +0.07 %). `Kalei.Donut.dll` (28,672 bytes) is now in the build and `Kalei.App.dll` is 69,632 bytes larger: the trimmer keeps the Donut now that the window uses it.
