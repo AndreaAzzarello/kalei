@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Automation;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -10,6 +11,8 @@ namespace Kalei.App;
 
 public sealed partial class MainWindow : Window
 {
+    private readonly Localizer _text = new("en");
+    private readonly Task<StartupResult> _ready = Task.FromResult(new StartupResult(null, false, 0));
     private readonly AccentTransition? _accent;
     private readonly Action? _firstFramesDone;
     private readonly Func<bool> _animations = () => true;
@@ -23,17 +26,23 @@ public sealed partial class MainWindow : Window
     }
 
     /// <param name="firstFramesDone">Called once, after the second frame: the work that must not delay the window starts here.</param>
-    public MainWindow(MainViewModel viewModel, Func<bool> animationsEnabled, Action? firstFramesDone)
+    /// <param name="text">The language of the texts the window makes itself (the Donut, the drag notes).</param>
+    /// <param name="ready">The start-up result: the catalog that says which Formats a dragged file can become.</param>
+    public MainWindow(MainViewModel viewModel, Func<bool> animationsEnabled, Action? firstFramesDone, Localizer text, Task<StartupResult> ready)
         : this()
     {
+        _text = text;
+        _ready = ready;
         DataContext = viewModel;
         _firstFramesDone = firstFramesDone;
         _animations = animationsEnabled;
         _accent = new AccentTransition((SolidColorBrush)Application.Current!.Resources["AccentBrush"]!, Bloom, animationsEnabled);
-        DragDrop.AddDropHandler(DropZone, OnDrop);
-        DragDrop.AddDragOverHandler(DropZone, OnDragOver);
-        DragDrop.AddDragEnterHandler(DropZone, (_, _) => DropEdge.StrokeThickness = 3);
-        DragDrop.AddDragLeaveHandler(DropZone, (_, _) => DropEdge.StrokeThickness = 2);
+        DragDrop.AddDragEnterHandler(this, OnDragEnter);
+        DragDrop.AddDragOverHandler(this, OnDragOver);
+        DragDrop.AddDragLeaveHandler(this, OnDragLeave);
+        DragDrop.AddDropHandler(this, OnDrop);
+        AutomationProperties.SetName(CancelRing, text["progress.cancel"]);
+        ToolTip.SetTip(CancelRing, text["progress.cancel"]);
         viewModel.PropertyChanged += (_, e) =>
         {
             switch (e.PropertyName)
@@ -46,6 +55,9 @@ public sealed partial class MainWindow : Window
                     break;
                 case nameof(MainViewModel.ProgressValue) or nameof(MainViewModel.IsIndeterminate):
                     UpdateProgress();
+                    break;
+                case nameof(MainViewModel.DropMessage):
+                    UpdateRefusal();
                     break;
             }
         };
@@ -107,12 +119,13 @@ public sealed partial class MainWindow : Window
     /// <summary>The edge changes at once and never animates, so "Reduce animations" is honoured by construction.</summary>
     private void OnStateChanged(MainState state)
     {
-        EdgeBorder.BorderBrush = Model?.Edge switch
+        ApplyEdge();
+        ClearRefusal();
+        if (state is not (MainState.Converting or MainState.Cancelling))
         {
-            EdgeSignal.Done => (IBrush)Application.Current!.Resources["AccentBrush"]!,
-            EdgeSignal.Error => (IBrush)Application.Current!.Resources["ErrorBrush"]!,
-            _ => Brushes.Transparent,
-        };
+            _ringArmed = false; // the ring belongs to one Conversion started from the Donut
+        }
+
         UpdateProgress();
         if (state == MainState.Done)
         {
@@ -147,6 +160,13 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void ApplyEdge() => EdgeBorder.BorderBrush = Model?.Edge switch
+    {
+        EdgeSignal.Done => (IBrush)Application.Current!.Resources["AccentBrush"]!,
+        EdgeSignal.Error => (IBrush)Application.Current!.Resources["ErrorBrush"]!,
+        _ => Brushes.Transparent,
+    };
+
     /// <summary>With "Reduce animations" on there is no moving bar: a still, dimmed full bar and the words say "working".</summary>
     private void UpdateProgress()
     {
@@ -159,6 +179,7 @@ public sealed partial class MainWindow : Window
         Bar.IsIndeterminate = model.IsIndeterminate && moving;
         Bar.Value = model.IsIndeterminate ? (moving ? 0 : 100) : model.ProgressValue * 100;
         Bar.Opacity = model.IsIndeterminate && !moving ? 0.4 : 1;
+        UpdateRing();
     }
 
     private async Task ApplyAccentAsync()
@@ -167,18 +188,6 @@ public sealed partial class MainWindow : Window
         if (_accent is not null)
         {
             await _accent.ToAsync(Palette.Accent(Model?.Category ?? "other", IsDark));
-        }
-    }
-
-    private static void OnDragOver(object? sender, DragEventArgs e) =>
-        e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
-
-    private async void OnDrop(object? sender, DragEventArgs e)
-    {
-        DropEdge.StrokeThickness = 2;
-        if (e.DataTransfer.TryGetFiles() is { Length: > 0 } files && files[0].TryGetLocalPath() is { } path && Model is { } model)
-        {
-            await model.LoadAsync(path);
         }
     }
 

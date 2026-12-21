@@ -17,6 +17,7 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
+    <InternalsVisibleTo Include="Kalei.Tests" />
   </ItemGroup>
 
   <ItemGroup>

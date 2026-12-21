@@ -16,12 +16,18 @@ public static class StartupMarks
 {
     public const string Argument = "--startup-marks";
 
+    /// <summary>Ticket 12b, W10: the report of the first drag over the window goes to this file.</summary>
+    public const string DragArgument = "--drag-marks";
+
     private static readonly string[] Names = new string[16];
     private static readonly long[] Ticks = new long[16];
     private static int s_count;
 
     /// <summary>Where the report goes; null when the App was not asked to measure.</summary>
     public static string? OutputFile { get; set; }
+
+    /// <summary>Where the report of the first drag goes; null when the App was not asked to measure it.</summary>
+    public static string? DragFile { get; set; }
 
     [ModuleInitializer]
     internal static void Init() => Mark("runtime");
@@ -42,10 +48,13 @@ public static class StartupMarks
     /// <summary>The file named after <c>--startup-marks</c>, or null if the arguments are anything else.</summary>
     public static string? FileFrom(string[] args) => args is [Argument, { Length: > 0 } file] ? file : null;
 
-    /// <summary>Appends one JSON line to <see cref="OutputFile"/>; false if there is nothing to write.</summary>
-    public static bool WriteReport(string build)
+    /// <summary>The file named after <c>--drag-marks</c>, or null if the arguments are anything else.</summary>
+    public static string? DragFileFrom(string[] args) => args is [DragArgument, { Length: > 0 } file] ? file : null;
+
+    /// <summary>Appends one JSON line to <paramref name="target"/> (default <see cref="OutputFile"/>); false if there is nothing to write.</summary>
+    public static bool WriteReport(string build, string? target = null)
     {
-        if (OutputFile is not { } file)
+        if ((target ?? OutputFile) is not { } file)
         {
             return false;
         }
