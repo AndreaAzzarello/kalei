@@ -36,3 +36,34 @@ torna al checkpoint della VM dopo aver messo al sicuro il report.
 
 Il report non contiene nome utente, nome del computer o percorsi personali: se li trova, non viene scritto.
 Prova sul PC (valori a caldo, NON validi): .\avvia.ps1 -DryRun -DataDir <cartella>
+
+KALEI - ticket 12b: primo drag sulla finestra vera (criterio 7, W10, soglia 100 ms con il bordo acceso)
+=====================================================================================================
+
+Cosa misura
+-----------
+Dal primo drag-enter sulla finestra al secondo frame, mediana e massimo di 10 giri, in millisecondi (soglia: 100 ms
+per entrambi). Metodo del ticket 04: un PROCESSO NUOVO a ogni giro (il primo drag-enter del processo e' quello a freddo:
+crea anche la ciambella, che nasce al primo drag), cache dei file calda; niente riavvii, perche' a ogni giro serve la mano.
+"Kalei.App.exe --drag-marks <file>" scrive una riga di tempi dopo il secondo frame; nessun percorso, nessun nome.
+
+Sulla VM (la stessa copia del kit di 10a, rifatta dal branch)
+-------------------------------------------------------------
+1. Sul PC: .\tests\startup-kit\build-kit.ps1 -Target E:\KaleiVM-12b      (circa 10 minuti; copia anche drag.ps1)
+2. Ripristina il checkpoint "aggiornato", copia la cartella E:\KaleiVM-12b in C:\KaleiStart. Accedi alla VM dallo schermo.
+3. In una PowerShell NORMALE (non elevata):
+       cd C:\KaleiStart
+       Set-ExecutionPolicy -Scope Process Bypass
+       .\drag.ps1
+4. A ogni giro compare la finestra di Kalei: da Esplora file trascina UN file immagine sulla finestra, tienilo fermo finche' la
+   ciambella e' intera, poi premi Esc (il drag finisce senza effetti). Lo script chiude Kalei e ne apre un'altra. Dopo 10 giri
+   lancia --remove-sandbox (la pulizia) e scrive il report.
+5. Il report e' in C:\KaleiStart\risultati (report-12b.txt, report-12b.json, misure-12b.jsonl). Copialo in E:\KaleiVM-12b\risultati
+   se il disco E: non e' condiviso. Poi scrivi a Claude: "Ho il report 12b".
+
+Altre modalita
+--------------
+  .\drag.ps1 -Report      scrive il report con i giri raccolti finora
+  .\drag.ps1 -Runs 5      (solo per provare) meno giri; il verdetto resta "NON dimostrato" sotto i 10 validi
+Un giro non valido (nessun drag-enter letto entro 4 minuti) e' segnato come tale: cancella quella riga da misure-12b.jsonl e
+rilancia .\drag.ps1, che riprende dal numero successivo.

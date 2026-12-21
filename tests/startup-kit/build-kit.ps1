@@ -23,6 +23,7 @@ Publish 'src\Kalei.App' (Join-Path $Target 'app')
 Publish 'src\Kalei.Worker.Builtin' (Join-Path $Target 'app\worker')
 
 Copy-Item -LiteralPath (Join-Path $kit 'avvia.ps1') -Destination $Target -Force
+Copy-Item -LiteralPath (Join-Path $kit 'drag.ps1') -Destination $Target -Force # ticket 12b, W10
 Copy-Item -LiteralPath (Join-Path $kit 'LEGGIMI.txt') -Destination $Target -Force
 # The helpers are the ones of the 07b kit: one copy in the repository, not two.
 Copy-Item -LiteralPath (Join-Path $repo 'tests\Kalei.SandboxCheck\kit\lib') -Destination $Target -Recurse -Force
