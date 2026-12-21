@@ -59,7 +59,7 @@ public sealed class App : Application
                     Avalonia.Threading.Dispatcher.UIThread.Post(() => desktop.Shutdown());
                 }
             }, TaskScheduler.Default);
-        }, text, ready.Task);
+        }, text, ready.Task, StartupMarks.DragFile);
     }
 
     /// <summary>Builds the real inspector once the manifests are known.</summary>

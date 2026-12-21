@@ -11,8 +11,10 @@ namespace Kalei.App;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly Localizer _text = new("en");
-    private readonly Task<StartupResult> _ready = Task.FromResult(new StartupResult(null, false, 0));
+    // Set by the full constructor, which is the only one that takes drags; the designer's and the tests' empty one reads nothing at start.
+    private readonly Localizer _text = null!;
+    private readonly Task<StartupResult> _ready = null!;
+    private readonly string? _dragMarksFile;
     private readonly AccentTransition? _accent;
     private readonly Action? _firstFramesDone;
     private readonly Func<bool> _animations = () => true;
@@ -28,11 +30,13 @@ public sealed partial class MainWindow : Window
     /// <param name="firstFramesDone">Called once, after the second frame: the work that must not delay the window starts here.</param>
     /// <param name="text">The language of the texts the window makes itself (the Donut, the drag notes).</param>
     /// <param name="ready">The start-up result: the catalog that says which Formats a dragged file can become.</param>
-    public MainWindow(MainViewModel viewModel, Func<bool> animationsEnabled, Action? firstFramesDone, Localizer text, Task<StartupResult> ready)
+    /// <param name="dragMarksFile">Where the marks of the first drag go (W10, <c>--drag-marks</c>); null: the window marks nothing.</param>
+    public MainWindow(MainViewModel viewModel, Func<bool> animationsEnabled, Action? firstFramesDone, Localizer text, Task<StartupResult> ready, string? dragMarksFile = null)
         : this()
     {
         _text = text;
         _ready = ready;
+        _dragMarksFile = dragMarksFile;
         DataContext = viewModel;
         _firstFramesDone = firstFramesDone;
         _animations = animationsEnabled;
@@ -119,7 +123,11 @@ public sealed partial class MainWindow : Window
     /// <summary>The edge changes at once and never animates, so "Reduce animations" is honoured by construction.</summary>
     private void OnStateChanged(MainState state)
     {
-        ApplyEdge();
+        if (!DragActive)
+        {
+            ApplyEdge();
+        }
+
         ClearRefusal();
         if (state is not (MainState.Converting or MainState.Cancelling))
         {
@@ -160,6 +168,9 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>A drag that is followed owns the edge and the accent until it ends (<c>End</c> puts them back from the model): a load that finishes meanwhile must not touch them.</summary>
+    private bool DragActive => _drag is { Check.Accepted: true };
+
     private void ApplyEdge() => EdgeBorder.BorderBrush = Model?.Edge switch
     {
         EdgeSignal.Done => (IBrush)Application.Current!.Resources["AccentBrush"]!,
@@ -185,7 +196,7 @@ public sealed partial class MainWindow : Window
     private async Task ApplyAccentAsync()
     {
         ApplyOnAccent();
-        if (_accent is not null)
+        if (_accent is not null && !DragActive)
         {
             await _accent.ToAsync(Palette.Accent(Model?.Category ?? "other", IsDark));
         }

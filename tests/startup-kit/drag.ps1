@@ -5,8 +5,8 @@
 #     .\drag.ps1
 # Method of ticket 04 (W10): a NEW PROCESS for every run, the first drag-enter of that process is the cold one (it also creates the Donut, which is
 # made at the first drag), warm file cache. Kalei.App.exe --drag-marks <file> writes one JSON line after the second frame of the first drag-enter.
-# For each run: wait for the window, drag ONE picture file from Explorer over the window, keep the pointer over it until the ring is whole,
-# then press Esc (the drag ends with no effect). The script closes the App by itself and starts the next run.
+# For each run: wait for the window, drag ONE picture file from Explorer over the window, keep the pointer over it,
+# then let go or press Esc. About 3 seconds after the drag-enter the script closes the App by itself and starts the next run.
 # Other modes:  .\drag.ps1 -Report   (write the report from the rows collected so far)
 param(
     [int]$Runs = 10,
@@ -33,10 +33,10 @@ function Get-Median([double[]]$v) {
 function Invoke-Run([int]$N) {
     $file = Join-Path $Out ('tmp-' + [guid]::NewGuid().ToString('N') + '.jsonl')
     $p = Start-Process -FilePath $AppExe -ArgumentList @('--drag-marks', ('"{0}"' -f $file)) -PassThru
-    Write-Host ('Giro {0}: trascina un file immagine sulla finestra di Kalei, aspetta che la ciambella sia intera, poi premi Esc.' -f $N)
+    Write-Host ('Giro {0}: trascina un file immagine sulla finestra di Kalei, tienilo fermo sopra la finestra; dopo 3 secondi Kalei si chiude da solo: rilascia o premi Esc.' -f $N)
     $deadline = (Get-Date).AddSeconds(240)
     while ((Get-Date) -lt $deadline -and -not (Test-Path -LiteralPath $file) -and -not $p.HasExited) { Start-Sleep -Milliseconds 300 }
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Seconds 3   # the report is written after the second frame; this is the time to see the ring whole
     $row = $null
     if (Test-Path -LiteralPath $file) {
         try {

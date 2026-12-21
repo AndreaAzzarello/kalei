@@ -55,8 +55,8 @@ Sulla VM (la stessa copia del kit di 10a, rifatta dal branch)
        cd C:\KaleiStart
        Set-ExecutionPolicy -Scope Process Bypass
        .\drag.ps1
-4. A ogni giro compare la finestra di Kalei: da Esplora file trascina UN file immagine sulla finestra, tienilo fermo finche' la
-   ciambella e' intera, poi premi Esc (il drag finisce senza effetti). Lo script chiude Kalei e ne apre un'altra. Dopo 10 giri
+4. A ogni giro compare la finestra di Kalei: da Esplora file trascina UN file immagine sulla finestra e tienilo fermo sopra.
+   Circa 3 secondi dopo il drag-enter lo script chiude Kalei da solo: a quel punto rilascia o premi Esc. Ne apre un'altra. Dopo 10 giri
    lancia --remove-sandbox (la pulizia) e scrive il report.
 5. Il report e' in C:\KaleiStart\risultati (report-12b.txt, report-12b.json, misure-12b.jsonl). Copialo in E:\KaleiVM-12b\risultati
    se il disco E: non e' condiviso. Poi scrivi a Claude: "Ho il report 12b".

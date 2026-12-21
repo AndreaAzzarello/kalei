@@ -121,7 +121,10 @@ public sealed partial class MainWindow
         var at = e.GetPosition(Root);
         var id = ++_dropIds;
         await model.LoadAsync(path);
-        SetLookBack(); // the card's own Category now (the same colour in the usual case, so nothing moves; the neutral one if the file did not load)
+        if (_drag is null)
+        {
+            SetLookBack(); // the card's own Category now (the same colour in the usual case, so nothing moves; the neutral one if the file did not load)
+        }
 
         // A Slice was chosen: only if the file is still what the Slices were made for, and the card has the target. Otherwise the drop is just a drop.
         if (id != _dropIds || chosen is null || drag?.Format is not { } sniffed || model.State is not (MainState.FileDropped or MainState.TargetChosen)
@@ -300,24 +303,21 @@ public sealed partial class MainWindow
     /// <summary>W10 (ticket 04), only when the App was started with <c>--drag-marks</c>: the first drag-enter and the two frames after it.</summary>
     private void MarkFirstDrag()
     {
-        if (_dragMarked)
+        if (_dragMarksFile is not { } file || _dragMarked)
         {
             return;
         }
 
         _dragMarked = true;
         StartupMarks.Mark("dragEnter");
-        if (StartupMarks.DragFile is { } file)
+        RequestAnimationFrame(_ =>
         {
+            StartupMarks.Mark("dragFrame1");
             RequestAnimationFrame(_ =>
             {
-                StartupMarks.Mark("dragFrame1");
-                RequestAnimationFrame(_ =>
-                {
-                    StartupMarks.Mark("dragFrame2");
-                    StartupMarks.WriteReport("shipped-drag", file);
-                });
+                StartupMarks.Mark("dragFrame2");
+                StartupMarks.WriteReport("shipped-drag", file);
             });
-        }
+        });
     }
 }

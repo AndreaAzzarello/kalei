@@ -13,7 +13,6 @@ public sealed class StartupMarksTests : IDisposable
     public void Dispose()
     {
         StartupMarks.OutputFile = null;
-        StartupMarks.DragFile = null;
         _root.Dispose();
     }
 
@@ -43,9 +42,8 @@ public sealed class StartupMarksTests : IDisposable
     {
         var file = _root.Combine("SecretClientFolder", "drag.jsonl");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        StartupMarks.DragFile = file;
         StartupMarks.Reset();
-        var (window, _) = await WindowFixture.OpenAsync(560, 640, "en", null);
+        var (window, _) = await WindowFixture.OpenAsync(560, 640, "en", null, dragMarks: file);
         var sample = Path.Combine(_root.Combine("SecretClientFolder"), "holiday.png");
         File.Copy(Samples.Path("png/valid.png"), sample);
         var data = FakeStorage.Drag(await FakeStorage.FileAsync(window, sample));

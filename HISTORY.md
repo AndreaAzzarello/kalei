@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-21 — Ticket 12b, step 5: advisor fixes (static state, a load during a drag, the start path)
+- Found by the advisor: the window read the static `StartupMarks.DragFile` and marked every first drag, so parallel window tests could write into each other's report and fill the 16-mark table (the failure of #78). The marks file is now a constructor parameter (`App` passes `StartupMarks.DragFile`, the tests pass their own); a window with no file makes no `Mark` call at all.
+- A card that finishes loading while a second file is over the window no longer clears the edge or fades the accent under the drag (the drag owns both until it ends, then they come back from the model). A test with a gated inspector fails without the guard.
+- The window no longer builds an English `Localizer` in its field initialisers (it read and parsed `en.txt` for every window): the fields are set by the full constructor only.
+- The copy test now also checks the Source (SHA-256 and last write) after a release. `drag.ps1` waits 3 seconds after the drag-enter before it closes the App, and the kit text says so.
+
 ## 2026-12-21 — Ticket 12b, step 4: review fixes
 - Review (ponytail), accepted: a release on a file that will load no longer puts the old accent back before the fade to the new one (it flashed the neutral accent for a moment; a test records every colour of the brush and fails with the old code); the accent is set from the card once the load ends. Unused drag counter and id removed. Discarded: nothing.
 - Left as it is, on purpose: `OnDrop` is `async void` as the handler before it was (`LoadAsync` and `ConvertAsync` catch what the Core throws); the two internal test seams of the window (`Reading`, `Sniffer`).

@@ -50,11 +50,11 @@ public sealed class DragWindowTests
 
     /// <summary>Opens the window, runs the body, and puts the shared accent back as it was (it is static state).</summary>
     private static async Task WithWindowAsync(Func<MainWindow, MainViewModel, WindowFixture.ManualConverter, Task> body, InspectedFile? file = null, bool animations = false,
-        Task<StartupResult>? ready = null, string language = "en", bool dark = false)
+        Task<StartupResult>? ready = null, string language = "en", bool dark = false, Task? inspectGate = null)
     {
         var accent = Accent();
         var converter = new WindowFixture.ManualConverter();
-        var (window, model) = await WindowFixture.OpenAsync(560, 640, language, null, dark, animations, converter, null, ready, file ?? WindowFixture.Plain());
+        var (window, model) = await WindowFixture.OpenAsync(560, 640, language, null, dark, animations, converter, null, ready, file ?? WindowFixture.Plain(), null, inspectGate);
         try
         {
             await body(window, model, converter);
@@ -379,6 +379,30 @@ public sealed class DragWindowTests
     }));
 
     [Fact]
+    public Task A_load_that_ends_during_a_new_drag_leaves_the_edge_and_the_accent_of_the_drag_alone() => HeadlessApp.RunAsync(() =>
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return WithWindowAsync(async (window, model, _) =>
+        {
+            var (first, _) = await EnterAsync(window);
+            Send(window, RawDragEventType.Drop, new Point(6, 6), first); // file A: its load waits at the gate
+            var (second, _) = await EnterAsync(window); // file B is over the window while A is still loading
+            var image = Palette.Accent("image", false);
+            Assert.Equal(image, Edge(window));
+
+            gate.SetResult();
+            await StateAsync(model, s => s != MainState.Empty); // A's card arrives under the drag
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(image, Edge(window));
+            Assert.Equal(image, Accent());
+
+            Send(window, RawDragEventType.DragLeave, Centre, second);
+            Assert.Equal(image, Accent()); // the card's own Category, now that the drag is over
+            Assert.Equal(Colors.Transparent, Edge(window));
+        }, inspectGate: gate.Task);
+    });
+
+    [Fact]
     public Task If_the_file_is_not_what_the_Slices_were_made_for_the_release_only_loads_it() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, converter) =>
     {
         var (data, donut) = await EnterAsync(window); // the header said PNG, the inspector will say GIF
@@ -512,9 +536,12 @@ public sealed class DragWindowTests
         List<DragDropEffects> seen = [];
         DragDrop.AddDragOverHandler(window, (_, e) => seen.Add(e.DragEffects));
         DragDrop.AddDropHandler(window, (_, e) => seen.Add(e.DragEffects));
-        var (data, donut) = await EnterAsync(window);
+        var path = Png();
+        var before = (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path))), File.GetLastWriteTimeUtc(path));
+        var (data, donut) = await EnterAsync(window, path);
         Send(window, RawDragEventType.DragOver, Over(window, donut, 0), data);
         Send(window, RawDragEventType.Drop, new Point(6, 6), data);
+        Assert.Equal(before, (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path))), File.GetLastWriteTimeUtc(path))); // the drop leaves the Source as it was (S4)
         Assert.All(seen, effect => Assert.Equal(DragDropEffects.Copy, effect));
         Assert.NotEmpty(seen);
 
