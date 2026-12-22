@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 13, step 5: review (ponytail)
+- Accepted: while a drop waits for the debounce the old card is still on screen, so Convert could start on it and the new card would then replace it under the running Conversion. `LoadAsync` now looks at `IsBusy` again after the wait and after the read (a test fails without it: the read of the new file started). Discarded: the tap stream of `InspectionLimitTests` (70 lines for one test; it is what puts the session past its Hello so the Cancel really goes through the grace, which is the figure the owner asked for).
+
 ## 2026-12-22 — Ticket 13, step 4: burst with the real sandbox
 - `InspectionBurstTests` (real Windows sandbox, scripted Worker, 3 runs green, 0.5 s each): three drops in a row show the last file with its preview, 2 or 3 Workers were started (the Probe and the Preview of the last file, and perhaps the Probe of the first that began before the second drop came; none for the middle one), and every one of them has exited.
 

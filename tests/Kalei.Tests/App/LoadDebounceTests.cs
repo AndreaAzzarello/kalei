@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using Kalei.App;
 using Kalei.Core.Conversions;
+using Kalei.Core.Ipc;
 using Kalei.Core.Modules;
 using Kalei.Tests.Modules;
 using Microsoft.Extensions.Time.Testing;
@@ -221,6 +222,62 @@ public sealed class LoadDebounceTests
 
         Assert.Equal(["a.png"], inspector.Paths);
         Assert.Equal(MainState.Empty, model.State);
+    }
+
+    private sealed class HeldConverter : IFileConverter
+    {
+        public TaskCompletionSource<ConversionResult> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken) => Answer.Task;
+    }
+
+    [Fact]
+    public async Task A_Conversion_started_while_a_drop_waits_is_not_replaced_by_the_new_card()
+    {
+        var inspector = new GatedInspector();
+        var clock = new FakeTimeProvider();
+        var converter = new HeldConverter();
+        var model = new MainViewModel(inspector, Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer("en"), converter, clock: clock);
+        var a = model.LoadAsync("a.png");
+        await Within(inspector.StartOf(1));
+        inspector.Finish(1, Png);
+        await Within(a);
+
+        var b = model.LoadAsync("b.png"); // within 150 ms of the first: it waits, and the card of a.png is still there
+        var converting = model.ConvertAsync(); // the user presses Convert on that card
+        await StateOf(model, MainState.Converting);
+        clock.Advance(MainViewModel.Debounce);
+        await Within(b);
+
+        Assert.Equal(["a.png"], inspector.Paths); // nothing was read for b.png: a Conversion is running
+        Assert.Equal(("photo.png", MainState.Converting), (model.FileName, model.State));
+        converter.Answer.SetResult(new ConversionResult { Error = ErrorCode.Io });
+        await Within(converting);
+    }
+
+    private static async Task StateOf(MainViewModel model, MainState wanted)
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Check(object? _, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(MainViewModel.State) && model.State == wanted)
+            {
+                reached.TrySetResult();
+            }
+        }
+
+        model.PropertyChanged += Check;
+        try
+        {
+            if (model.State != wanted)
+            {
+                await Within(reached.Task);
+            }
+        }
+        finally
+        {
+            model.PropertyChanged -= Check;
+        }
     }
 
     [Fact]

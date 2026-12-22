@@ -279,7 +279,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         }
 
         var start = await ready.ConfigureAwait(true);
-        if (mine.IsCancellationRequested)
+        if (mine.IsCancellationRequested || IsBusy) // a Conversion may have started on the old card while this drop waited
         {
             return;
         }
@@ -293,7 +293,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
             var inspecting = Task.Run(() => inspector.InspectAsync(path, token), CancellationToken.None);
             var stamp = await Task.Run(() => inspector.Stamp(path), CancellationToken.None).ConfigureAwait(true);
             var info = await inspecting.ConfigureAwait(true);
-            if (mine.IsCancellationRequested)
+            if (mine.IsCancellationRequested || IsBusy)
             {
                 return;
             }
