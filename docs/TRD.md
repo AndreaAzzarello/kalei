@@ -47,6 +47,7 @@ Every future library with an "n.v." trimming entry must pass a `dotnet publish` 
 - **Logotype font**: the static SemiBold (600) TTF of Bricolage Grotesque from the official repository (commit and SHA-256 in `assets/fonts/SOURCE.md`), cut to the subset of the row above by `assets/fonts/build-font.py` (fontTools, a build-time tool, not shipped) and embedded as an Avalonia resource; never loaded from the network. This replaces the variable TTF of the row above: same drawing, no step to fix the weight.
 - **Reduce animations**: `SystemParametersInfo(SPI_GETCLIENTAREAANIMATION)` through `LibraryImport` in `Kalei.Platform.Windows`, read at each accent change. No package.
 - **Test-only package**: `Avalonia.Headless` 12.1.6 (MIT, same version as Avalonia), used with its session API (the xunit integration packages are not used). Not a dependency of the product; it renders the real window in memory for the layout, accessibility and screenshot tests.
+- **Test-only package**: `Microsoft.Extensions.TimeProvider.Testing` 11.1.0 (MIT, has a `net10.0` build, no dependencies on it), for `FakeTimeProvider`: a clock the tests move by hand, so the debounce of ticket 13 and the progress throttle are tested with no timers. Not a dependency of the product (licence and size checked on NuGet, 2026-12-22).
 - **Layout of the files**: the App and the Worker are published separately and the Worker sits in `worker\` next to the App (see [release-pipeline](spec/release-pipeline.md#sandbox-set-up-at-install-time)).
 
 ### Later modules (1.1 onwards; research kept short on purpose)

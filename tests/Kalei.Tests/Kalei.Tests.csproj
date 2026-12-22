@@ -12,6 +12,8 @@
     <PackageReference Include="Avalonia.Headless" />
     <!-- Test-only independent WebP decoder (MIT; Avalonia already brings the same version). Not a dependency of the product. -->
     <PackageReference Include="SkiaSharp" />
+    <!-- Test-only (MIT): a clock the test moves by hand, for the debounce of ticket 13. Not a dependency of the product. -->
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
   <ItemGroup>

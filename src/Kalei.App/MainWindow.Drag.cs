@@ -120,7 +120,7 @@ public sealed partial class MainWindow
 
         var at = e.GetPosition(Root);
         var id = ++_dropIds;
-        await model.LoadAsync(path);
+        await model.LoadAsync(path, chosen is not null); // a release on a Slice is a choice: no debounce
         if (_drag is null)
         {
             SetLookBack(); // the card's own Category now (the same colour in the usual case, so nothing moves; the neutral one if the file did not load)

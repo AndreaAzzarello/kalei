@@ -200,7 +200,7 @@ public sealed class MainViewModelTests
     public async Task A_second_drop_replaces_the_first_and_a_late_answer_is_ignored()
     {
         var first = new TaskCompletionSource<InspectedFile>();
-        var vm = new MainViewModel(new SequencedInspector(first.Task, Task.FromResult(Png("second.png"))), Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer("en"));
+        var vm = new MainViewModel(new AnswersByPath(new() { ["first.png"] = first.Task, ["second.png"] = Task.FromResult(Png("second.png")) }), Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer("en"));
 
         var a = vm.LoadAsync("first.png");
         await vm.LoadAsync("second.png");
@@ -210,13 +210,12 @@ public sealed class MainViewModelTests
         Assert.Equal("second.png", vm.FileName);
     }
 
-    private sealed class SequencedInspector(params Task<InspectedFile>[] answers) : IFileInspector
+    /// <summary>Answers by path, not by order: the window asks for the read on a pool thread, so which call arrives first is not fixed.</summary>
+    private sealed class AnswersByPath(Dictionary<string, Task<InspectedFile>> answers) : IFileInspector
     {
         public SourceStamp? Stamp(string path) => null;
 
-        private int _next;
-
-        public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) => answers[_next++];
+        public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) => answers[path];
     }
 
     [Fact]
