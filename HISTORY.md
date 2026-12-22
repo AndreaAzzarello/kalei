@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 13, step 1: the test clock
+- `Microsoft.Extensions.TimeProvider.Testing` 11.1.0 (test project only, MIT; recorded in the TRD). `ManualClock` of `ConvertViewModelTests` is replaced by `FakeTimeProvider` (same 20 tests, green); nothing in `src` references it.
+
 ## 2026-12-22 — Ring click test: the hit test needs a drawn frame (#79)
 - The ring click test failed again in CI on `main` (run of the merge of #84, `hit ScrollContentPresenter at 491, 313 bounds of Cancel 422, 67, 90, 40, ring 256, 310, 48, 48`). Cause: `InputHitTest` answers for the last frame the compositor drew, not for the layout. The focus brings Cancel into view and the scroll area moves; the test did jobs and layout (`UpdateLayout`) but drew no frame, so on a slow runner the hit test saw the old positions and hit the scroll area. The input helpers (`MouseDown`, `DragDrop`) render by themselves, which is why only the direct hit test failed.
 - Measured after the fix (Release): the ring test alone 200 runs, 0 failures; the whole suite 20 runs with all 16 cores kept busy by 16 spinning processes, the ring test never failed. Two of the 20 runs failed on `LoaderWhitelistTests.A_PNG_claimed_as_JPG_is_E_FORMAT` (`raw.out` still open: #79). Before the fix the failure could not be reproduced here; the cause is shown by the deterministic test instead.

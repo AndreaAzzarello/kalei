@@ -4,6 +4,7 @@ using Kalei.Core.Ipc;
 using Kalei.Core.Modules;
 using Kalei.Core.Platform;
 using Kalei.Tests.Modules;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace Kalei.Tests.App;
@@ -78,17 +79,6 @@ public sealed class ConvertViewModelTests : IDisposable
         public void Reveal(string path) => Paths.Add(path);
     }
 
-    private sealed class ManualClock : TimeProvider
-    {
-        private long _now;
-
-        public override long TimestampFrequency => 1000;
-
-        public override long GetTimestamp() => _now;
-
-        public void Advance(int milliseconds) => _now += milliseconds;
-    }
-
     private string Source => Path.Combine(_folder, "photo.png");
 
     private string MakeOutput(int bytes = 1536)
@@ -98,11 +88,11 @@ public sealed class ConvertViewModelTests : IDisposable
         return path;
     }
 
-    private async Task<(MainViewModel Vm, Converter Converter, FakeReveal Reveal, ManualClock Clock)> ReadyAsync(string language = "en", Func<SourceStamp?>? stamp = null, ConversionLimits? limits = null)
+    private async Task<(MainViewModel Vm, Converter Converter, FakeReveal Reveal, FakeTimeProvider Clock)> ReadyAsync(string language = "en", Func<SourceStamp?>? stamp = null, ConversionLimits? limits = null)
     {
         var converter = new Converter();
         var reveal = new FakeReveal();
-        var clock = new ManualClock();
+        var clock = new FakeTimeProvider();
         var vm = new MainViewModel(new Inspector(stamp ?? (() => new SourceStamp(1, DateTime.UnixEpoch, "png"))), Task.FromResult(new StartupResult(Catalog, true, 0)),
             new Localizer(language), converter, reveal, limits, clock);
         await vm.LoadAsync(Source);
@@ -361,15 +351,15 @@ public sealed class ConvertViewModelTests : IDisposable
         Assert.False(vm.IsIndeterminate);
         Assert.Equal(0.10, vm.ProgressValue);
 
-        clock.Advance(50); // under 100 ms since the last one: dropped
+        clock.Advance(TimeSpan.FromMilliseconds(50)); // under 100 ms since the last one: dropped
         Send(fraction: 0.20);
         Assert.Equal(0.10, vm.ProgressValue);
 
-        clock.Advance(100);
+        clock.Advance(TimeSpan.FromMilliseconds(100));
         Send(fraction: 0.20);
         Assert.Equal(0.20, vm.ProgressValue);
 
-        clock.Advance(200); // backwards, not finite, out of range
+        clock.Advance(TimeSpan.FromMilliseconds(200)); // backwards, not finite, out of range
         Send(fraction: 0.05);
         Send(fraction: double.NaN);
         Send(fraction: double.PositiveInfinity); // clamped to 1 is a number, but infinity is not finite: ignored
@@ -377,7 +367,7 @@ public sealed class ConvertViewModelTests : IDisposable
         Send(fraction: 7);
         Assert.Equal(1.0, vm.ProgressValue); // clamped
 
-        clock.Advance(200);
+        clock.Advance(TimeSpan.FromMilliseconds(200));
         var before = raised;
         Send(fraction: 1.0); // not forward
         Assert.Equal(before, raised);
@@ -399,11 +389,11 @@ public sealed class ConvertViewModelTests : IDisposable
         Send(bytes: 786_432); // half of the 1.5 MB file
         Assert.Equal(0.5, vm.ProgressValue);
 
-        clock.Advance(300); // moved by less than a whole percent, not yet a second: dropped
+        clock.Advance(TimeSpan.FromMilliseconds(300)); // moved by less than a whole percent, not yet a second: dropped
         Send(fraction: 0.5004);
         Assert.Equal(0.5, vm.ProgressValue);
 
-        clock.Advance(800); // a second since the last shown value: shown although the percent is the same
+        clock.Advance(TimeSpan.FromMilliseconds(800)); // a second since the last shown value: shown although the percent is the same
         Send(fraction: 0.5004);
         Assert.Equal(0.5004, vm.ProgressValue);
 
@@ -474,12 +464,12 @@ public sealed class ConvertViewModelTests : IDisposable
         Assert.Equal(("The file is too large (limit 2 GB).", "Il file è troppo grande (limite 2 GB)."), (en.Message, it.Message));
     }
 
-    private async Task<(MainViewModel Vm, Converter Converter, FakeReveal Reveal, ManualClock Clock)> ReadyAsyncOversized(string language)
+    private async Task<(MainViewModel Vm, Converter Converter, FakeReveal Reveal, FakeTimeProvider Clock)> ReadyAsyncOversized(string language)
     {
         var converter = new Converter();
         var vm = new MainViewModel(new OversizedInspector(), Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer(language), converter);
         await vm.LoadAsync(Source);
-        return (vm, converter, new FakeReveal(), new ManualClock());
+        return (vm, converter, new FakeReveal(), new FakeTimeProvider());
     }
 
     private sealed class OversizedInspector : IFileInspector
