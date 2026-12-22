@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 14a: Workers started at the same moment failed to start
+- Found by the first Batch test with the real sandbox: `E_SANDBOX` on some files. One launcher, 4 starts together: `CreateAppContainerProfile` answered 0x8000FFFF or 0x8007000A (even for a profile that exists) and `CreateProcess` failed with 2. It was there before; nothing started Conversions in parallel until now (the inspection starts up to 2).
+- Fix: `WindowsSandboxLauncher.Start` holds one static lock for the whole start, profile included (before, only the handle inheritance). Test `ParallelStartTests` (25 rounds of 4) failed every run before and passed 4 of 4 after. Not covered: two Kalei processes starting at once.
+
 ## 2026-12-22 — Ticket 14a, step 2: the targets of a Batch
 - `BatchRunner.Offer`: `FormatRule` of the Donut library on the rows that can be converted; none of them: nothing offered, without calling the rule. Faces in the order of `TargetFormats.FaceOrder`.
 - `Kalei.Core` now references `Kalei.Donut` (the note of ticket 11 expected it; the library is pure .NET with no dependency). Named `BatchRunner`: the analyser refuses a type ending in "Queue".
