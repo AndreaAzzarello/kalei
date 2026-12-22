@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 13, checks before the push
+- Build with warnings as errors, format check, whole suite (1098 tests, Release) and both publishes with warnings as errors, run on the last code commit before the push.
+- Warm start on the PC, shipped App (trimmed, ReadyToRun) of `main` (820c4a1) and of this branch, interleaved, 10 rounds after one warm-up each, CPU load measured before every start (average 1 to 3 %, highest 8 %, under the 15 % asked): second frame median 466.0 ms on main (451.6 to 472.6), 458.1 ms on the branch (454.5 to 475.3): -7.9 ms, -1.7 %, under the limit (30 ms or 5 %). Nothing was added to the start path (`LateInspector` still builds its inspector at the first drop).
+- Size of the shipped App folder without the Worker: 167,265,638 bytes on `main`, 167,273,298 on the branch (+7,660, +0.005 %).
+
 ## 2026-12-22 — Ticket 13, step 6: how long the newest file waits
 - `InspectionLimitTests` measures what a burst costs the newest file when the older Workers ignore Cancel (3 runs): with one older inspection in its grace the newest file gets the free slot in 1 to 2 ms; with two older ones both holding a slot it waits 505 to 510 ms (the 500 ms grace), not the 3 s of a Conversion. Typical case: the debounce only (150 ms after the last drop).
 - The plan said the superseded Workers are closed before new ones start; the code does not wait for them to end but relies on the limit of two, which gives the same: a cancelled request leaves the queue at once, a cancelled Probe starts no Preview, and a slot comes back only after its Worker has ended. Commit 41bb198 is the final newline of `CancelledLoadTests` (the format check), with no entry of its own.
