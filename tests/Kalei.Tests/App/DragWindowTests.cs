@@ -305,18 +305,12 @@ public sealed class DragWindowTests
         var at = Over(window, donut, IndexOf(donut, "WEBP"));
         Send(window, RawDragEventType.Drop, at, data);
         await converter.Called;
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
 
         var ring = Named<Button>(window, "CancelRing");
         var overlay = Named<Canvas>(window, "DragOverlay");
         Assert.False(overlay.IsHitTestVisible);
         var cancel = Named<Button>(window, "CancelButton");
-        for (var pass = 0; pass < 3; pass++) // the scroll area may need more than one pass to settle (focus brings the button into view)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-        }
+        HeadlessApp.Settle(window); // the focus brings Cancel into view (the scroll area moves); InputHitTest answers for the last drawn frame, so draw one
 
         var onButton = cancel.TranslatePoint(new Point(cancel.Bounds.Width / 2, cancel.Bounds.Height / 2), window)!.Value;
         var hit = (Visual)window.InputHitTest(onButton)!;

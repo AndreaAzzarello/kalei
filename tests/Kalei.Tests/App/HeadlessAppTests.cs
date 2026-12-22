@@ -1,3 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.VisualTree;
 using Xunit;
 
 namespace Kalei.Tests.App;
@@ -44,6 +49,32 @@ public sealed class HeadlessAppTests
 
         Assert.True(finished);
     }
+
+    [Fact]
+    public Task After_Settle_a_direct_hit_test_answers_for_the_scrolled_layout() => HeadlessApp.RunAsync(() =>
+    {
+        var button = new Button { Content = "target", Height = 40, Width = 90, HorizontalAlignment = HorizontalAlignment.Left };
+        var scroll = new ScrollViewer { Content = new StackPanel { Children = { new Border { Height = 900 }, button } } };
+        var window = new Window { Width = 300, Height = 200, Content = scroll };
+        window.Show();
+        try
+        {
+            HeadlessApp.Settle(window);
+            scroll.Offset = new Vector(0, 1000); // the focus bringing a control into view does this: layout moves, no frame has been drawn yet
+            window.UpdateLayout();
+
+            HeadlessApp.Settle(window);
+            var centre = button.TranslatePoint(new Point(45, 20), window)!.Value;
+            var hit = (Visual)window.InputHitTest(centre)!;
+            Assert.Contains(button, hit.GetSelfAndVisualAncestors());
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        return Task.CompletedTask;
+    });
 
     [Fact]
     public async Task The_value_form_returns_the_value_and_propagates_failures()
