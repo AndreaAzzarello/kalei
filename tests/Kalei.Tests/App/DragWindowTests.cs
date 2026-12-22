@@ -299,6 +299,49 @@ public sealed class DragWindowTests
     }));
 
     [Fact]
+    public Task Release_on_a_Slice_in_ask_mode_asks_before_any_Worker_and_the_ring_stays_hidden_while_the_dialog_is_open() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, converter) =>
+    {
+        model.AskOnClash = true;
+        var (data, donut) = await EnterAsync(window);
+        var at = Over(window, donut, IndexOf(donut, "JPG"));
+        Send(window, RawDragEventType.DragOver, at, data);
+        Send(window, RawDragEventType.Drop, at, data);
+        await converter.Called;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var ring = Named<Button>(window, "CancelRing");
+        Assert.NotNull(converter.Clash);
+        Assert.True(ring.IsEffectivelyVisible); // converting, the question not asked yet
+
+        var asking = Task.Run(() => converter.Clash!.DecideAsync("holiday.jpg", "C:\\Pictures", converter.Token), TestContext.Current.CancellationToken);
+        NameClashDialog? dialog = null;
+        for (var i = 0; i < 6000 && dialog is null; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            dialog = window.OwnedWindows.OfType<NameClashDialog>().FirstOrDefault(d => d.IsVisible);
+            if (dialog is null)
+            {
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+        }
+
+        Assert.NotNull(dialog);
+        window.UpdateLayout();
+        Assert.False(ring.IsEffectivelyVisible);
+        Assert.Equal(MainState.Converting, model.State);
+
+        Named<Button>(dialog, "SkipButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(ClashAnswer.Skip, await asking.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken));
+        converter.Answer.SetResult(new ConversionResult { Skipped = true });
+        await StateAsync(model, s => s == MainState.TargetChosen);
+        window.UpdateLayout();
+
+        Assert.False(ring.IsEffectivelyVisible);
+        Assert.Equal("Nothing converted: holiday.jpg already exists.", model.OutputNote);
+    }));
+
+    [Fact]
     public Task A_click_on_the_ring_cancels_and_a_click_anywhere_else_goes_through_to_the_window_buttons() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, converter) =>
     {
         var (data, donut) = await EnterAsync(window, at: new Point(280, 420));

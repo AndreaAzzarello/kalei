@@ -101,4 +101,56 @@ public sealed class ScreenshotTests
             }
         }
     });
+
+    private static void Save(Avalonia.Controls.TopLevel window, string path)
+    {
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var target = new RenderTargetBitmap(new PixelSize((int)window.ClientSize.Width, (int)window.ClientSize.Height), new Vector(96, 96));
+        target.Render(window);
+        target.Save(path);
+    }
+
+    /// <summary>Ticket 15: the Output row (next to the source, a chosen folder, a very long one, the skip line) and the name clash dialog, in both themes and languages.</summary>
+    [Fact]
+    public Task Clash_shots() => HeadlessApp.RunAsync(async () =>
+    {
+        if (Environment.GetEnvironmentVariable("KALEI_SHOTS") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(folder);
+        var longName = new string('n', 150) + ".webp";
+        foreach (var dark in (bool[])[false, true])
+        {
+            foreach (var language in (string[])["en", "it"])
+            {
+                var theme = dark ? "dark" : "light";
+                var (window, model) = await WindowFixture.OpenAsync(560, 640, language, WindowFixture.Plain(), dark);
+                model.SelectedTarget = model.Targets.First(t => t.Format == "webp");
+                Save(window, Path.Combine(folder, $"15-{theme}-{language}-row-source.png"));
+
+                model.ChooseOutputFolder("C:\\Users\\Sam\\Pictures\\Converted");
+                Save(window, Path.Combine(folder, $"15-{theme}-{language}-row-chosen.png"));
+
+                model.ChooseOutputFolder("C:\\" + new string('f', 120));
+                Save(window, Path.Combine(folder, $"15-{theme}-{language}-row-long.png"));
+
+                foreach (var (name, question) in ((string, Kalei.Core.Conversions.ClashQuestion)[])[
+                    ("dialog", new("holiday.webp", "C:\\Users\\Sam\\Pictures", true)),
+                    ("dialog-long", new(longName, "C:\\" + string.Join("\\", Enumerable.Repeat(new string('f', 40), 4)), true))])
+                {
+                    var dialog = new Kalei.App.NameClashDialog(new Kalei.App.Localizer(language), question);
+                    using var cancel = new CancellationTokenSource();
+                    var reply = dialog.AskAsync(window, cancel.Token);
+                    HeadlessApp.Settle(dialog);
+                    Save(dialog, Path.Combine(folder, $"15-{theme}-{language}-{name}.png"));
+                    dialog.Close();
+                    await reply;
+                }
+
+                window.Close();
+            }
+        }
+    });
 }

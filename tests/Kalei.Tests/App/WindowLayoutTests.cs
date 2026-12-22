@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Kalei.App;
@@ -127,4 +128,31 @@ public sealed class WindowLayoutTests
         Assert.Equal((368, 0), WindowSizing.Center(0, 0, 1920, 984, 1184, 1200)); // taller than the area: the top stays on screen
         Assert.Equal((100 + 368, 40 + 0), WindowSizing.Center(100, 40, 1920, 984, 1184, 984)); // a second screen
     }
+
+    /// <summary>Ticket 15: the line after a Skip names a file of up to 200 characters. It stops at three lines and is brought into view, so on the smallest window the user can read it.</summary>
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public Task The_Skip_line_on_the_worst_card_is_short_and_within_reach(string language, double width, double height) => HeadlessApp.RunAsync(async () =>
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var converter = new WindowFixture.ManualConverter();
+        var (window, model) = await WindowFixture.OpenAsync(width, height, language, WindowFixture.Worst(language), converter: converter, clock: clock);
+        model.Remove();
+        clock.Advance(MainViewModel.Debounce);
+        await model.LoadAsync("C:\\samples\\" + new string('y', 200) + ".gif");
+        var running = model.ConvertAsync();
+        await converter.Called;
+        converter.Answer.SetResult(new Kalei.Core.Conversions.ConversionResult { Skipped = true });
+        await running;
+        HeadlessApp.Settle(window);
+
+        var line = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "OutputNoteLine");
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First();
+        Assert.True(line.IsEffectivelyVisible);
+        Assert.StartsWith(language == "it" ? "Niente convertito" : "Nothing converted", line.Text);
+        Assert.True(line.Bounds.Height <= (3 * 24) + 1, $"line {line.Bounds}");
+        var bottom = line.TranslatePoint(new Point(0, line.Bounds.Height), scroller)!.Value.Y;
+        Assert.InRange(bottom, 0, scroller.Viewport.Height + 0.5);
+        window.Close();
+    });
 }

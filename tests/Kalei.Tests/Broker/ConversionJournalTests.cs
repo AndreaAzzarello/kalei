@@ -89,6 +89,27 @@ public sealed class ConversionJournalTests : IDisposable
     }
 
     [Fact]
+    public void An_entry_whose_Output_folder_is_gone_is_kept_and_the_file_is_removed_when_the_folder_comes_back()
+    {
+        var id = Guid.NewGuid();
+        var detached = _root.Combine("usb"); // a stick pulled out, a share that cannot be reached: the folder is not there at start-up
+        Directory.CreateDirectory(JournalFolder);
+        File.WriteAllText(Path.Combine(JournalFolder, $"{id:N}.entry"), detached);
+        var journal = new ConversionJournal(JournalFolder);
+
+        Assert.Equal(0, journal.Recover()); // no crash, nothing removed
+        Assert.Single(Directory.GetFiles(JournalFolder)); // the entry stays: the temporary file may be on that stick
+
+        var temp = Crashed(id, Directory.CreateDirectory(detached).FullName); // the stick is back, with the partial file
+        File.Delete(Path.Combine(JournalFolder, $"{id:N}.entry")); // Crashed wrote the entry again
+        File.WriteAllText(Path.Combine(JournalFolder, $"{id:N}.entry"), detached);
+
+        Assert.Equal(1, journal.Recover());
+        Assert.False(File.Exists(temp));
+        Assert.Empty(Directory.GetFiles(JournalFolder));
+    }
+
+    [Fact]
     public void An_entry_that_cannot_be_removed_neither_stops_the_recovery_nor_throws()
     {
         var first = Guid.NewGuid();

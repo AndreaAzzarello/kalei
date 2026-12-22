@@ -228,7 +228,7 @@ public sealed class LoadDebounceTests
     {
         public TaskCompletionSource<ConversionResult> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken) => Answer.Task;
+        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken, ClashRule? clash = null) => Answer.Task;
     }
 
     [Fact]

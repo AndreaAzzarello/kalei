@@ -18,3 +18,6 @@ The user's choices (language, theme, colour transition, output folder, name clas
 5. Open log folder opens the logs folder; Open Releases page opens the project's GitHub Releases page in the default browser and is the only action of Kalei that touches the network (the browser does it, Kalei makes no connection).
 6. The chosen folder path never reaches a log (S10). Per-Conversion options are not saved between runs.
 7. The gear of the main window (disabled until now) opens Settings. The pointer "Settings → Limits" in the limit error texts is added by ticket [28](28-limits-page.md), criterion 4 (owner decision 2026-12-16).
+
+## Note from ticket 15 (2026-12-22)
+The name clash mode already exists in the window: `MainViewModel.AskOnClash` (false = rename, true = ask), set today only by the start argument `--ask-on-conflict`. Connect the Settings selector ("rename" / "ask", setting `nameClash`) to that property and keep the argument or remove it with a test. The chosen Output folder is `MainViewModel.OutputFolder` (null = next to the source file), changed by `ChooseOutputFolder` and `UseSourceFolder`; load it at start and save it on change. Both live in memory only until this ticket.

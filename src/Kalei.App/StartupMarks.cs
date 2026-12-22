@@ -19,6 +19,9 @@ public static class StartupMarks
     /// <summary>Ticket 12b, W10: the report of the first drag over the window goes to this file.</summary>
     public const string DragArgument = "--drag-marks";
 
+    /// <summary>Ticket 15, for trying it by hand until Settings (ticket 24) has the selector: starts the App with the name clash mode "ask every time". Without it a taken name is renamed automatically.</summary>
+    public const string AskOnConflictArgument = "--ask-on-conflict";
+
     private static readonly string[] Names = new string[16];
     private static readonly long[] Ticks = new long[16];
     private static int s_count;
@@ -28,6 +31,9 @@ public static class StartupMarks
 
     /// <summary>Where the report of the first drag goes; null when the App was not asked to measure it.</summary>
     public static string? DragFile { get; set; }
+
+    /// <summary>True when the App was started with <see cref="AskOnConflictArgument"/>.</summary>
+    public static bool AskOnConflict { get; set; }
 
     [ModuleInitializer]
     internal static void Init() => Mark("runtime");
@@ -47,6 +53,9 @@ public static class StartupMarks
 
     /// <summary>The file named after <c>--startup-marks</c>, or null if the arguments are anything else.</summary>
     public static string? FileFrom(string[] args) => args is [Argument, { Length: > 0 } file] ? file : null;
+
+    /// <summary>True if <c>--ask-on-conflict</c> is among the arguments. It does not combine with <c>--drag-marks</c> or <c>--startup-marks</c>, which only match their own two arguments.</summary>
+    public static bool AskOnConflictFrom(string[] args) => args.Contains(AskOnConflictArgument, StringComparer.Ordinal);
 
     /// <summary>The file named after <c>--drag-marks</c>, or null if the arguments are anything else.</summary>
     public static string? DragFileFrom(string[] args) => args is [DragArgument, { Length: > 0 } file] ? file : null;

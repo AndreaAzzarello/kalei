@@ -43,7 +43,7 @@ public sealed class App : Application
         var limits = new ConversionLimits(); // one instance: the limit the window names is the limit the Conversion enforces
         var converter = new LateConverter(ready.Task, catalog => new ConversionRunner(launcher, catalog, new NoLog(), journal, limits));
         var text = new Localizer(System.Globalization.CultureInfo.CurrentUICulture.Name);
-        var model = new MainViewModel(inspector, ready.Task, text, converter, new WindowsShellReveal(), limits);
+        var model = new MainViewModel(inspector, ready.Task, text, converter, new WindowsShellReveal(), limits) { AskOnClash = StartupMarks.AskOnConflict };
 
         return new MainWindow(model, WindowsAnimations.Enabled, () =>
         {
@@ -80,7 +80,7 @@ public sealed class App : Application
     /// <summary>Builds the runner on the first Convert, so nothing about a Conversion is loaded at start-up.</summary>
     private sealed class LateConverter(Task<StartupResult> ready, Func<ModuleCatalog, ConversionRunner> create) : IFileConverter
     {
-        public async Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken)
+        public async Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken, ClashRule? clash = null)
         {
             var start = await ready.ConfigureAwait(false);
             if (start.Catalog is not { } catalog || !start.SandboxReady)
@@ -89,7 +89,7 @@ public sealed class App : Application
             }
 
             // The runner reads the header and opens both files before its first await: that must not run on the UI thread.
-            return await Task.Run(() => create(catalog).ConvertAsync(sourcePath, outputFolder, targetFormat, progress, cancellationToken), CancellationToken.None).ConfigureAwait(false);
+            return await Task.Run(() => create(catalog).ConvertAsync(sourcePath, outputFolder, targetFormat, progress, cancellationToken, clash), CancellationToken.None).ConfigureAwait(false);
         }
     }
 

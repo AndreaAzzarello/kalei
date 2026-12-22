@@ -11,7 +11,8 @@ namespace Kalei.Core.Conversions;
 /// <summary>The one thing a window needs from the Conversion: run it, report progress, stop it on cancel.</summary>
 public interface IFileConverter
 {
-    Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken);
+    /// <param name="clash">"Ask every time": the rule that decides a name clash before anything is written. Null renames automatically.</param>
+    Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken, ClashRule? clash = null);
 }
 
 /// <summary>What a user may be told next to a finished Conversion. It never stops one.</summary>
@@ -38,7 +39,10 @@ public sealed record ConversionResult
 
     public IReadOnlyList<ConversionNotice> Notices { get; init; } = [];
 
-    public bool Succeeded => Error is null;
+    /// <summary>The user answered a name clash with Skip: nothing was converted and nothing written. Not an error, so it has no code (IPC unchanged).</summary>
+    public bool Skipped { get; init; }
+
+    public bool Succeeded => Error is null && !Skipped;
 }
 
 /// <summary>
@@ -48,43 +52,43 @@ public sealed record ConversionResult
 /// </summary>
 public sealed class ConversionRunner(ISandboxLauncher launcher, ModuleCatalog catalog, IKaleiLog log, ConversionJournal journal, ConversionLimits limits) : IFileConverter
 {
-    public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken) =>
-        ConvertAsync(sourcePath, outputFolder, targetFormat, new Dictionary<string, JsonElement>(), cancellationToken, progress);
+    public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken, ClashRule? clash = null) =>
+        ConvertAsync(sourcePath, outputFolder, targetFormat, new Dictionary<string, JsonElement>(), cancellationToken, progress, clash);
 
     public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, CancellationToken cancellationToken) =>
         ConvertAsync(sourcePath, outputFolder, targetFormat, new Dictionary<string, JsonElement>(), cancellationToken);
 
     /// <param name="options">The values the user set for this pair; a value out of range ends with <c>E_UNSUPPORTED_OPTION</c> before any file is opened. Defaults are the Worker's business.</param>
     /// <param name="progress">Receives the Worker's <c>Progress</c> frames as they arrive (on the calling thread's context if <see cref="Progress{T}"/>); the values are the Worker's, so the receiver must not trust them.</param>
-    public async Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IReadOnlyDictionary<string, JsonElement> options, CancellationToken cancellationToken, IProgress<ProgressMessage>? progress = null)
+    /// <param name="clash">With a rule, a taken name is put to the user after the first checks and before the Broker opens anything; Skip ends here. Then the checks run again, because the file may have changed while the question was open.</param>
+    public async Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IReadOnlyDictionary<string, JsonElement> options, CancellationToken cancellationToken, IProgress<ProgressMessage>? progress = null, ClashRule? clash = null)
     {
-        DetectionResult detected;
-        long length;
-        try
+        if (Check(sourcePath, targetFormat, options, out var from, out var length, out var notices) is { } refused)
         {
-            (detected, length) = FileInspector.ReadHeader(sourcePath);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
-        {
-            return new ConversionResult { Error = ErrorCode.Io };
+            return refused;
         }
 
-        if (detected.Format is not { } from || catalog.ModuleFor(from, targetFormat) is not { } module)
+        if (clash is not null && FileBroker.NameTaken(outputFolder, sourcePath, targetFormat))
         {
-            return new ConversionResult { Error = ErrorCode.Format };
+            try
+            {
+                if (await clash.DecideAsync(FileBroker.FirstName(sourcePath, targetFormat), outputFolder, cancellationToken).ConfigureAwait(false) == ClashAnswer.Skip)
+                {
+                    return new ConversionResult { Skipped = true, Notices = notices };
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return new ConversionResult { Error = ErrorCode.Cancelled };
+            }
+
+            // The answer may have taken minutes: what was checked before is not true any more. Look again (a moved, deleted, changed or grown file ends here).
+            if (Check(sourcePath, targetFormat, options, out from, out length, out notices) is { } changed)
+            {
+                return changed;
+            }
         }
 
-        if (OptionValidator.Resolve(module, from, targetFormat, options) is null)
-        {
-            return new ConversionResult { Error = ErrorCode.UnsupportedOption };
-        }
-
-        if (length > Math.Min(limits.MaxImageBytes, ConversionLimits.HardMaxImageBytes))
-        {
-            return new ConversionResult { Error = ErrorCode.Size };
-        }
-
-        List<ConversionNotice> notices = detected.ExtensionMismatch ? [ConversionNotice.Mismatch] : [];
         BrokeredConversion job;
         try
         {
@@ -147,5 +151,41 @@ public sealed class ConversionRunner(ISandboxLauncher launcher, ModuleCatalog ca
                 return new ConversionResult { Error = e.Code, Notices = notices };
             }
         }
+    }
+
+    /// <summary>Header, pair, options and size: everything that can be refused before a file is opened. Null if the Conversion may go on.</summary>
+    private ConversionResult? Check(string sourcePath, string targetFormat, IReadOnlyDictionary<string, JsonElement> options, out string from, out long length, out List<ConversionNotice> notices)
+    {
+        from = "";
+        length = 0;
+        notices = [];
+        DetectionResult detected;
+        try
+        {
+            (detected, length) = FileInspector.ReadHeader(sourcePath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return new ConversionResult { Error = ErrorCode.Io };
+        }
+
+        if (detected.Format is not { } format || catalog.ModuleFor(format, targetFormat) is not { } module)
+        {
+            return new ConversionResult { Error = ErrorCode.Format };
+        }
+
+        from = format;
+        if (OptionValidator.Resolve(module, from, targetFormat, options) is null)
+        {
+            return new ConversionResult { Error = ErrorCode.UnsupportedOption };
+        }
+
+        if (length > Math.Min(limits.MaxImageBytes, ConversionLimits.HardMaxImageBytes))
+        {
+            return new ConversionResult { Error = ErrorCode.Size };
+        }
+
+        notices = detected.ExtensionMismatch ? [ConversionNotice.Mismatch] : [];
+        return null;
     }
 }

@@ -19,3 +19,6 @@ The user drops many files or a whole folder, sees one status per file and conver
 
 ## Note from ticket 12b (2026-12-21)
 The window refuses several files and folders today (`DropCheck.Of`, keys `drop.refused.many` and `drop.refused.folder`; see the note in [14a](14a-batch-engine.md)). This ticket removes both refusals, lets the Donut open for a Batch with the Format rule (criterion 4), and replaces the tests of 12b that expect the refusal (`DragWindowTests`, `DropCheckTests`).
+
+## Note from ticket 15 (2026-12-22)
+Criterion 2 of ticket [15](15-name-clash-and-output-folder.md) ("Apply to all covers the current Batch only") was proved with automatic tests only, because there is no Batch yet. Check it by hand here, with `--ask-on-conflict` or the Settings selector: a Batch with three taken names, tick Apply to all on the first, the other two follow without a question; a second Batch asks again.

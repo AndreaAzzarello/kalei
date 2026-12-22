@@ -83,6 +83,13 @@ public sealed class ConversionJournal(string folder)
             outputFolder = reader.ReadToEnd();
             if (Path.IsPathFullyQualified(outputFolder))
             {
+                // A folder that is not there may be a stick pulled out or a share that cannot be reached: the partial file can still be on it.
+                // Keep the entry for a later start; deleting it now would leave that file for good.
+                if (!Directory.Exists(outputFolder))
+                {
+                    return false;
+                }
+
                 // Exactly one name, built from the guid of the entry: no wildcard, nothing recursive.
                 if (!TryDelete(Path.Combine(outputFolder, TempName(id)), out removed))
                 {
