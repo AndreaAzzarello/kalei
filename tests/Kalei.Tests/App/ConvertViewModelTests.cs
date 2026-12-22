@@ -61,7 +61,7 @@ public sealed class ConvertViewModelTests : IDisposable
         /// <summary>The window re-checks the file off the UI thread first, so the converter is reached a moment after Convert: wait for it (an event, not a delay).</summary>
         public Task WaitForCallAsync() => Signal(_waited++).Task.WaitAsync(TimeSpan.FromSeconds(60));
 
-        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken)
+        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken, ClashRule? clash = null)
         {
             Calls.Add((sourcePath, outputFolder, targetFormat));
             Progress = progress;
@@ -239,7 +239,7 @@ public sealed class ConvertViewModelTests : IDisposable
 
     private sealed class Throwing : IFileConverter
     {
-        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken) =>
+        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken, ClashRule? clash = null) =>
             throw new InvalidOperationException("C:\\secret\\photo.png");
     }
 

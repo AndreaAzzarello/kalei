@@ -46,7 +46,7 @@ internal static class WindowFixture
         /// <summary>Completes once the window has reached the converter (it re-reads the file first).</summary>
         public Task Called => _called.Task.WaitAsync(TimeSpan.FromSeconds(60));
 
-        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken)
+        public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken, ClashRule? clash = null)
         {
             Progress = progress;
             TargetFormat = targetFormat;

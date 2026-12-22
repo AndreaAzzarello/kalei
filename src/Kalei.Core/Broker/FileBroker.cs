@@ -15,6 +15,26 @@ public sealed class FileBroker(ConversionJournal journal)
     /// <summary>Highest <c>name (n)</c> tried before giving up.</summary>
     public const int MaxClashNumber = 9999;
 
+    /// <summary>
+    /// True if the first name the Output would get (<c>name.ext</c>) is taken: a file, a folder or a link, even a dangling one, the same test
+    /// <see cref="BrokeredConversion.Commit"/> uses. A folder that is missing or a name that cannot be built answers false: <see cref="Open"/> reports it.
+    /// </summary>
+    public static bool NameTaken(string outputFolder, string sourcePath, string targetFormat)
+    {
+        try
+        {
+            return Path.Exists(Path.Combine(outputFolder, FirstName(sourcePath, targetFormat)));
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The name a free folder gives the Output: the stem of the Source and the target Format.</summary>
+    public static string FirstName(string sourcePath, string targetFormat) =>
+        OutputName.Candidate(OutputName.Stem(Path.GetFileName(sourcePath)), targetFormat, 0);
+
     /// <summary>Opens both files for one Conversion. <paramref name="expectedFormat"/> and <paramref name="targetFormat"/> are Format ids.</summary>
     /// <exception cref="BrokerException">With <c>E_FORMAT</c> if the content is not <paramref name="expectedFormat"/>, otherwise <c>E_IO</c>; nothing is left behind.</exception>
     public BrokeredConversion Open(string sourcePath, string outputFolder, string expectedFormat, string targetFormat)

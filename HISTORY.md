@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 15, step 1: the name clash decided in the Core
+- `ConversionRunner` takes an optional `ClashRule` ("ask every time"). After the header, pair, option and size checks and before the Broker opens anything, a taken name (`FileBroker.NameTaken`: the same test as `Commit`, a file, a folder or a dangling link) is put to the rule. Skip returns `ConversionResult.Skipped` (not an error: `ErrorCode` and IPC v1 are untouched; this is also the "clash declined" reason for 14a) with no Worker, no temporary file and no journal entry. Keep both goes on and gets the next free name.
+- Because the answer can take minutes, the checks run again after it (`Check`): a Source deleted, moved, changed into another Format or grown over the limit while the question was open ends as E_IO, E_FORMAT or E_SIZE, before anything is opened. A cancelled token while asking ends as E_CANCELLED.
+- A name taken by someone else after the answer is never replaced: `Commit` gives it the next number (Keep both may become `(2)`); in ask mode a clash that appears after a "free" check is renamed without asking again (asking would break "the choice is made before the Worker runs"). "Apply to all" lives in the rule, made by the caller for one run, never stored.
+- Tests: `NameClashTests` (19): default unchanged (the old tests are untouched; four test fakes only gained the optional parameter), no Worker before the answer, Apply to all per rule, the races, Source changed during the question, chosen folder (also missing and 260+ characters).
+
 ## 2026-12-22 — Ticket 13, checks before the push
 - Build with warnings as errors, format check, whole suite (1098 tests, Release) and both publishes with warnings as errors, run on the last code commit before the push.
 - Warm start on the PC, shipped App (trimmed, ReadyToRun) of `main` (820c4a1) and of this branch, interleaved, 10 rounds after one warm-up each, CPU load measured before every start (average 1 to 3 %, highest 8 %, under the 15 % asked): second frame median 466.0 ms on main (451.6 to 472.6), 458.1 ms on the branch (454.5 to 475.3): -7.9 ms, -1.7 %, under the limit (30 ms or 5 %). Nothing was added to the start path (`LateInspector` still builds its inspector at the first drop).
