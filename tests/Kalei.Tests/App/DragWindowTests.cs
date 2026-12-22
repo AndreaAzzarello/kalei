@@ -50,11 +50,11 @@ public sealed class DragWindowTests
 
     /// <summary>Opens the window, runs the body, and puts the shared accent back as it was (it is static state).</summary>
     private static async Task WithWindowAsync(Func<MainWindow, MainViewModel, WindowFixture.ManualConverter, Task> body, InspectedFile? file = null, bool animations = false,
-        Task<StartupResult>? ready = null, string language = "en", bool dark = false, Task? inspectGate = null)
+        Task<StartupResult>? ready = null, string language = "en", bool dark = false, Task? inspectGate = null, TimeProvider? clock = null)
     {
         var accent = Accent();
         var converter = new WindowFixture.ManualConverter();
-        var (window, model) = await WindowFixture.OpenAsync(560, 640, language, null, dark, animations, converter, null, ready, file ?? WindowFixture.Plain(), null, inspectGate);
+        var (window, model) = await WindowFixture.OpenAsync(560, 640, language, null, dark, animations, converter, null, ready, file ?? WindowFixture.Plain(), null, inspectGate, clock);
         try
         {
             await body(window, model, converter);
@@ -402,6 +402,25 @@ public sealed class DragWindowTests
             Assert.Equal(image, Accent()); // the card's own Category, now that the drag is over
             Assert.Equal(Colors.Transparent, Edge(window));
         }, inspectGate: gate.Task);
+    });
+
+    [Fact]
+    public Task A_release_on_a_Slice_does_not_wait_for_the_debounce_of_a_load_in_progress() => HeadlessApp.RunAsync(() =>
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(); // never moved: a drop that waited for the debounce would wait for ever
+        return WithWindowAsync(async (window, model, converter) =>
+        {
+            var (first, _) = await EnterAsync(window);
+            Send(window, RawDragEventType.Drop, new Point(6, 6), first); // file A: its load waits at the gate
+            var (second, donut) = await EnterAsync(window);
+
+            Send(window, RawDragEventType.Drop, Over(window, donut, IndexOf(donut, "WEBP")), second); // file B, released on a Slice, while A is still being read
+            gate.SetResult();
+            await converter.Called; // 60 s watchdog inside
+
+            Assert.Equal("webp", converter.TargetFormat);
+        }, inspectGate: gate.Task, clock: clock);
     });
 
     [Fact]

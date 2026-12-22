@@ -51,6 +51,9 @@ public sealed record TargetItem(string Format, string Label);
 public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> ready, Localizer text, IFileConverter? converter = null,
     IShellReveal? reveal = null, ConversionLimits? limits = null, TimeProvider? clock = null) : ViewModelBase, IDisposable
 {
+    /// <summary>A burst of drops waits this long without a newer drop before the last file is read (ticket 13).</summary>
+    public static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(150);
+
     private static readonly TimeSpan MinProgressGap = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan MaxProgressGap = TimeSpan.FromSeconds(1);
 
@@ -70,6 +73,8 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     private string _doneSize = "";
     private readonly ObservableCollection<TargetItem> _targets = [];
     private CancellationTokenSource? _current;
+    private int _inspections; // reads in flight, including older ones that were cancelled and are still unwinding
+    private long? _lastLoad;
     private MainState _state;
     private string _category = "other";
     private string _fileName = "";
@@ -243,37 +248,67 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
 
     public string PickerTitle => text["picker.title"];
 
-    /// <summary>Reads a dropped or chosen file. A newer drop replaces an older one still being read.</summary>
-    public async Task LoadAsync(string path)
+    /// <summary>
+    /// Reads a dropped or chosen file. A newer drop replaces an older one still being read: the older one is cancelled at once, which closes its Workers.
+    /// The first drop is read with no delay. A drop that comes while another is being read, or within <see cref="Debounce"/> of the last one (a burst),
+    /// waits until that long has passed with no newer drop, so only the last file is read. <paramref name="chosen"/> (a release on a Slice) is an explicit
+    /// choice and never waits.
+    /// </summary>
+    public async Task LoadAsync(string path, bool chosen = false)
     {
         if (IsBusy)
         {
             return;
         }
 
+        var now = _clock.GetTimestamp();
+        var burst = _inspections > 0 || (_lastLoad is { } last && _clock.GetElapsedTime(last, now) < Debounce);
+        _lastLoad = now;
         Stop();
         var mine = _current = new CancellationTokenSource();
+        if (burst && !chosen)
+        {
+            try
+            {
+                await Task.Delay(Debounce, _clock, mine.Token).ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                return; // a newer drop, or Remove
+            }
+        }
+
         var start = await ready.ConfigureAwait(true);
         if (mine.IsCancellationRequested)
         {
             return;
         }
 
-        // The stamp is taken while the inspection runs, not after it: a file that changes meanwhile is then noticed before the Conversion.
-        var inspecting = inspector.InspectAsync(path, mine.Token);
-        var stamp = await Task.Run(() => inspector.Stamp(path), CancellationToken.None).ConfigureAwait(true);
-        var info = await inspecting.ConfigureAwait(true);
-        if (mine.IsCancellationRequested)
+        _inspections++;
+        try
         {
-            return;
-        }
+            // The inspector reads the header of the file before its first await: off the UI thread, so a slow disk or share never freezes the window.
+            // The stamp is taken while the inspection runs, not after it: a file that changes meanwhile is then noticed before the Conversion.
+            var token = mine.Token; // read now: a newer drop disposes the source, and the lambda below runs later on a pool thread
+            var inspecting = Task.Run(() => inspector.InspectAsync(path, token), CancellationToken.None);
+            var stamp = await Task.Run(() => inspector.Stamp(path), CancellationToken.None).ConfigureAwait(true);
+            var info = await inspecting.ConfigureAwait(true);
+            if (mine.IsCancellationRequested)
+            {
+                return;
+            }
 
-        _ready = start.Catalog is not null && start.SandboxReady;
-        _path = path;
-        _stamp = stamp;
-        _length = info.Length;
-        DropMessage = null;
-        Show(info, start);
+            _ready = start.Catalog is not null && start.SandboxReady;
+            _path = path;
+            _stamp = stamp;
+            _length = info.Length;
+            DropMessage = null;
+            Show(info, start);
+        }
+        finally
+        {
+            _inspections--;
+        }
     }
 
     /// <summary>A drag was refused (ticket 12b): says why in plain words. The state and the card stay as they are. <c>null</c> takes the sentence away.</summary>

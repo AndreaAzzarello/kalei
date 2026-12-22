@@ -103,11 +103,12 @@ internal static class WindowFixture
 
     /// <summary>Opens the window at the given client size, with the file loaded (null: the empty state), and lets layout and the first frames finish.</summary>
     public static async Task<(MainWindow Window, MainViewModel Model)> OpenAsync(double width, double height, string language, InspectedFile? file, bool dark = false, bool animations = false,
-        IFileConverter? converter = null, IShellReveal? reveal = null, Task<StartupResult>? ready = null, InspectedFile? inspected = null, string? dragMarks = null, Task? inspectGate = null)
+        IFileConverter? converter = null, IShellReveal? reveal = null, Task<StartupResult>? ready = null, InspectedFile? inspected = null, string? dragMarks = null, Task? inspectGate = null,
+        TimeProvider? clock = null)
     {
         var text = new Localizer(language);
         var start = ready ?? Task.FromResult(new StartupResult(Catalog, true, 0));
-        var model = new MainViewModel(new FixedInspector(file ?? inspected ?? new InspectedFile { Name = "" }, inspectGate), start, text, converter, reveal);
+        var model = new MainViewModel(new FixedInspector(file ?? inspected ?? new InspectedFile { Name = "" }, inspectGate), start, text, converter, reveal, clock: clock);
         var window = new MainWindow(model, () => animations, null, text, start, dragMarks) { Width = width, Height = height, WindowStartupLocation = WindowStartupLocation.Manual };
         Application.Current!.RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
         window.Show();

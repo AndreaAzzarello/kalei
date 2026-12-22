@@ -9,6 +9,13 @@
 
 > **Progress (2026-12-15)**: criteria 1 to 4 were built in ticket [10a](10a-main-window-file-card.md) (`FileInspector`, the file card, no decoder in the App, a neutral glyph when the preview fails). What is left here is criterion 5 (debounce of 150 ms, at most 2 Preview Workers) and the text and data previews of the later Module tickets.
 
+> **Done (2026-12-22), criterion 5**, with these decisions of the owner:
+> - **"Preview requests" covers the Probe too**: the Probe also starts a Worker for every drop, so with a burst of drops it would start as many as the Preview. The limit of 2 counts the inspection Workers (Probe and Preview) together; a Conversion has its own Worker and is not counted.
+> - **The debounce acts on the first event**: the first drop is read at once. A drop that comes while another is being read, or within 150 ms of the last one, ends the older read (its Workers close) and waits until 150 ms pass with no newer drop; only the last file is read. A release on a Slice is an explicit choice and never waits. The card, the target list and the Conversion path of 12b are unchanged in the normal case.
+> - **The limit lives in one `FileInspector`** that the window keeps for its whole life; a slot is given back only after the Worker has ended. A request cancelled while it waits starts nothing.
+> - **Cancel of a Probe or Preview gives the Worker 500 ms, not the 3 s of a Conversion** (they only read, so there is nothing to clean up); measured 502 to 507 ms with a Worker that ignores Cancel. `WorkerSession` was not changed.
+> - The header of the dropped file is read off the UI thread (it used to be read on it).
+
 ## What to build
 The user sees a preview of the file on the file card, produced by a sandboxed Worker.
 

@@ -221,7 +221,7 @@ public sealed class ConvertViewModelTests : IDisposable
     [Fact]
     public async Task The_same_window_can_convert_a_second_file_after_Done()
     {
-        var (vm, converter, _, _) = await ReadyAsync();
+        var (vm, converter, _, clock) = await ReadyAsync();
         for (var round = 0; round < 3; round++)
         {
             var running = await BeginAsync(vm, converter);
@@ -231,6 +231,7 @@ public sealed class ConvertViewModelTests : IDisposable
 
             vm.ConvertAnother();
             Assert.Equal(MainState.Empty, vm.State);
+            clock.Advance(MainViewModel.Debounce); // a second drop right after the first would wait for the debounce, and this clock moves by hand
             await vm.LoadAsync(Source);
             Assert.Equal(MainState.TargetChosen, vm.State);
         }
