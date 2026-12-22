@@ -62,11 +62,16 @@ public sealed class App : Application
         }, text, ready.Task, StartupMarks.DragFile);
     }
 
-    /// <summary>Builds the real inspector once the manifests are known.</summary>
-    private sealed class LateInspector(Task<StartupResult> ready, Func<ModuleCatalog?, FileInspector> create) : IFileInspector
+    /// <summary>Builds the real inspector once the manifests are known, and keeps that one: the limit of two inspection Workers lives in it, so a new inspector for each file would limit nothing.</summary>
+    internal sealed class LateInspector(Task<StartupResult> ready, Func<ModuleCatalog?, FileInspector> create) : IFileInspector
     {
-        public async Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) =>
-            await create((await ready.ConfigureAwait(false)).Catalog).InspectAsync(path, cancellationToken).ConfigureAwait(false);
+        private FileInspector? _inspector;
+
+        public async Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken)
+        {
+            var catalog = (await ready.ConfigureAwait(false)).Catalog;
+            return await LazyInitializer.EnsureInitialized(ref _inspector, () => create(catalog)).InspectAsync(path, cancellationToken).ConfigureAwait(false);
+        }
 
         // The stamp needs no catalog: the window compares two of them before a Conversion (no default body in the interface, so this cannot be forgotten).
         public SourceStamp? Stamp(string path) => FileInspector.ReadStamp(path);

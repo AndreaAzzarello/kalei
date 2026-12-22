@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 13, step 2: at most two inspection Workers
+- `FileInspector` has a semaphore of 2 (`MaxWorkers`) round every Probe and Preview; the slot comes back when `WorkerSession.RunAsync` returns, that is after the Worker was ended, so it counts live processes. A request cancelled while it waits, or already cancelled, starts nothing and does not throw; a cancelled Probe no longer goes on to start a Preview Worker (it did before). `LateInspector` (App) used to build a new `FileInspector` for each file, which would have limited nothing: it now keeps one.
+- Grace of Cancel for Probe and Preview: 500 ms (`FileInspector.CancelGrace`), passed through the `WatchdogTimes` that `WorkerSession` already takes, so `WorkerSession` is unchanged. They only read and write nothing, so there is nothing to clean up, and a new file must not wait 3 s for an old Worker. Measured in `InspectionLimitTests` (a Worker that answers heartbeats and ignores Cancel, in-process, 3 runs): the cancelled inspection is over in 502, 506 and 507 ms; with the 3 s of a Conversion it would take 3 s.
+- `CA1001` is suppressed on `FileInspector` with the reason (a `SemaphoreSlim` whose wait handle is never read holds no operating-system resource).
+
 ## 2026-12-22 — Ticket 13, step 1: the test clock
 - `Microsoft.Extensions.TimeProvider.Testing` 11.1.0 (test project only, MIT; recorded in the TRD). `ManualClock` of `ConvertViewModelTests` is replaced by `FakeTimeProvider` (same 20 tests, green); nothing in `src` references it.
 

@@ -52,9 +52,22 @@ public interface IFileInspector
 /// What the main window learns about a dropped file (architecture, "Conversion lifecycle", steps 1 and 2): the Format from the header in the Core,
 /// the frame count by a Probe and the picture by a Preview, both in a sandboxed Worker. The App never decodes anything.
 /// </summary>
-public sealed class FileInspector(ISandboxLauncher launcher, ModuleCatalog catalog, IKaleiLog log, ConversionLimits? limits = null) : IFileInspector
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The SemaphoreSlim never has AvailableWaitHandle read, so it holds no operating-system resource; the inspector lives as long as the window.")]
+public sealed class FileInspector(ISandboxLauncher launcher, ModuleCatalog catalog, IKaleiLog log, ConversionLimits? limits = null, WatchdogTimes? times = null) : IFileInspector
 {
     private readonly ConversionLimits _limits = limits ?? new ConversionLimits();
+
+    /// <summary>The most Workers (Probe and Preview) alive at once for the whole window; the other requests wait (ticket 13). A Conversion has its own Worker and is not counted.</summary>
+    public const int MaxWorkers = 2;
+
+    /// <summary>
+    /// From Cancel to the kill for a Probe or a Preview. A Conversion gives its Worker 3 s to clean up a half-written Output; these two requests only read
+    /// and write nothing, so there is nothing to clean up, and a file dropped over an older one must not wait for the older Worker to answer.
+    /// </summary>
+    public static readonly TimeSpan CancelGrace = TimeSpan.FromMilliseconds(500);
+
+    private readonly WatchdogTimes _times = times ?? WatchdogTimes.Default with { CancelGrace = CancelGrace };
+    private readonly SemaphoreSlim _slots = new(MaxWorkers);
 
     /// <summary>Longest side of the Preview, in pixels (the limit of the IPC is 512).</summary>
     public const int PreviewSize = 256;
@@ -148,12 +161,23 @@ public sealed class FileInspector(ISandboxLauncher launcher, ModuleCatalog catal
     }
 
     // A fresh handle for each request: a Worker's read moves the offset that the inherited handle shares (see the Broker).
+    // The slot is given back only when RunAsync returns, that is after the Worker has been ended, so the limit counts live processes. A request that is
+    // cancelled while it waits (or before) starts nothing.
     private async Task<RequestOutcome?> AskAsync(string path, Func<int, IpcMessage> request, TimeSpan timeout, CancellationToken cancellationToken)
     {
         try
         {
+            await _slots.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+
+        try
+        {
             using var source = FileBroker.OpenForInspection(path);
-            var outcome = await new WorkerSession(launcher, catalog, log, WatchdogTimes.Default).RunAsync(
+            var outcome = await new WorkerSession(launcher, catalog, log, _times).RunAsync(
                 request((int)source.DangerousGetHandle()),
                 new RequestOptions { Timeout = timeout, Handles = [source], MemoryLimitBytes = Math.Min(_limits.WorkerMemoryBytes, ConversionLimits.HardMaxWorkerMemoryBytes) },
                 null,
@@ -163,6 +187,10 @@ public sealed class FileInspector(ISandboxLauncher launcher, ModuleCatalog catal
         catch (BrokerException)
         {
             return null;
+        }
+        finally
+        {
+            _slots.Release();
         }
     }
 }
