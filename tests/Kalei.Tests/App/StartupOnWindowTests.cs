@@ -56,7 +56,7 @@ public sealed class StartupOnWindowTests : IDisposable
                 return WindowFixture.Catalog;
             }, () => true);
             _ = startup.Ready.ContinueWith(t => ready.TrySetResult(t.Result), TaskScheduler.Default);
-        });
+        }, new Localizer("en"), ready.Task);
 
         Assert.Null(startup); // nothing started before the window is shown
         window.Show();

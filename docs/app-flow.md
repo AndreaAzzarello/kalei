@@ -26,6 +26,7 @@ One window. The **Drop zone** is the centre of every state. Terms: see [GLOSSARY
 | D3 | **Release outside the Slices** | Donut closes; normal "File dropped" state (2). | Continue as usual. |
 | D4 | *(reserved: disabled Slice, from 1.1, see below)* | – | – |
 | D5 | **Mixed files** | Donut offers only the Formats that every file can be converted to or already is (those files are skipped); with none, the Donut does not open and the Batch state (9) shows the "separate groups" message. | As in 9. |
+| D6 | **Refused drag** (several files, a folder, a shortcut, a Conversion in progress) | No Donut; one line under the cursor says why. At the end of the drag (release, Esc or out of the window) the same sentence is shown in the window and announced by a screen reader; it goes at the next drag or the next change of state. State and card do not change. Until the Batch (ticket 14b), several files and folders are in this group. | Drop one file. |
 
 Keyboard and screen-reader users reach the same Format list in the main window (state 2) and, from 1.1, in the Explorer menu. When Kalei's "Colour transition" is off or Windows "Reduce animations" is on, colour changes are instant (the stricter setting wins). The Donut honours Windows "Reduce animations" and Kalei's "Colour transition" switch (the hub dot changes colour instantly when off).
 

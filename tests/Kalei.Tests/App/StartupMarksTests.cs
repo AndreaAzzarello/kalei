@@ -27,6 +27,46 @@ public sealed class StartupMarksTests : IDisposable
     }
 
     [Fact]
+    public void The_drag_report_is_asked_for_by_its_own_argument_and_a_file_only()
+    {
+        Assert.Equal("drag.jsonl", StartupMarks.DragFileFrom(["--drag-marks", "drag.jsonl"]));
+        Assert.Null(StartupMarks.DragFileFrom([]));
+        Assert.Null(StartupMarks.DragFileFrom(["--drag-marks"]));
+        Assert.Null(StartupMarks.DragFileFrom(["--drag-marks", ""]));
+        Assert.Null(StartupMarks.DragFileFrom(["--startup-marks", "out.jsonl"]));
+        Assert.Null(StartupMarks.FileFrom(["--drag-marks", "drag.jsonl"])); // neither switch starts the other measure
+    }
+
+    [Fact]
+    public Task The_first_drag_over_the_window_writes_its_marks_once_and_only_when_asked() => HeadlessApp.RunAsync(async () =>
+    {
+        var file = _root.Combine("SecretClientFolder", "drag.jsonl");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        StartupMarks.Reset();
+        var (window, _) = await WindowFixture.OpenAsync(560, 640, "en", null, dragMarks: file);
+        var sample = Path.Combine(_root.Combine("SecretClientFolder"), "holiday.png");
+        File.Copy(Samples.Path("png/valid.png"), sample);
+        var data = FakeStorage.Drag(await FakeStorage.FileAsync(window, sample));
+        Avalonia.Headless.HeadlessWindowExtensions.DragDrop(window, new Avalonia.Point(280, 320), Avalonia.Input.Raw.RawDragEventType.DragEnter, data, Avalonia.Input.DragDropEffects.Copy, Avalonia.Input.RawInputModifiers.None);
+
+        // Two frames after the first drag-enter; the 60 s is only the watchdog of a broken build.
+        var until = DateTime.UtcNow.AddSeconds(60);
+        while (!File.Exists(file) && DateTime.UtcNow < until)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        window.Close();
+        var text = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
+        var marks = JsonDocument.Parse(text).RootElement.GetProperty("marks");
+        Assert.True(marks.GetProperty("dragEnter").GetDouble() <= marks.GetProperty("dragFrame1").GetDouble());
+        Assert.True(marks.GetProperty("dragFrame1").GetDouble() <= marks.GetProperty("dragFrame2").GetDouble());
+        Assert.DoesNotContain("SecretClientFolder", text);
+        Assert.DoesNotContain("holiday", text);
+    });
+
+    [Fact]
     public void Without_the_switch_nothing_is_written()
     {
         StartupMarks.OutputFile = null;

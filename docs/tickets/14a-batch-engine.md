@@ -17,3 +17,6 @@ The Core takes many files or folders, decides what to convert, runs the Conversi
 4. Parallel Workers follow the formula of the Limits table; one failing file never stops the others.
 5. The offered target set follows the Format rule of the Donut library (ticket [11](11-donut-library.md)); above the Batch limit the whole Batch is refused with E_COUNT.
 6. Cancel all and Retry failed work at engine level; a Batch of 10,000 generated small files is scheduled with a working set under 500 MB on the main reference machine (initial threshold).
+
+## Note from ticket 12b (2026-12-21)
+Ticket 12b refuses a drag of several files, a folder or a shortcut with a message (`drop.refused.many`, `drop.refused.folder`, `drop.refused.shortcut`, in `DropCheck.Of` and `MainWindow.Drag.cs`). When the Batch arrives those refusals must go: the many and folder cases become a Batch (ticket [14b](14b-batch-window.md) changes the window); the shortcut one stays unless the Batch follows `.lnk` and `.url` as the engine's "symbolic link" rule does. Remove the keys and their tests with them.

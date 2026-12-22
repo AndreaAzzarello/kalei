@@ -42,7 +42,8 @@ public sealed class App : Application
         var inspector = new LateInspector(ready.Task, catalog => new FileInspector(launcher, catalog ?? new ModuleCatalog([]), new NoLog()));
         var limits = new ConversionLimits(); // one instance: the limit the window names is the limit the Conversion enforces
         var converter = new LateConverter(ready.Task, catalog => new ConversionRunner(launcher, catalog, new NoLog(), journal, limits));
-        var model = new MainViewModel(inspector, ready.Task, new Localizer(System.Globalization.CultureInfo.CurrentUICulture.Name), converter, new WindowsShellReveal(), limits);
+        var text = new Localizer(System.Globalization.CultureInfo.CurrentUICulture.Name);
+        var model = new MainViewModel(inspector, ready.Task, text, converter, new WindowsShellReveal(), limits);
 
         return new MainWindow(model, WindowsAnimations.Enabled, () =>
         {
@@ -58,7 +59,7 @@ public sealed class App : Application
                     Avalonia.Threading.Dispatcher.UIThread.Post(() => desktop.Shutdown());
                 }
             }, TaskScheduler.Default);
-        });
+        }, text, ready.Task, StartupMarks.DragFile);
     }
 
     /// <summary>Builds the real inspector once the manifests are known.</summary>

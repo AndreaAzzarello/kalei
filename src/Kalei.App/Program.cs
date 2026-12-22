@@ -11,6 +11,7 @@ internal static class Program
     {
         StartupMarks.Mark("main");
         StartupMarks.OutputFile = StartupMarks.FileFrom(args);
+        StartupMarks.DragFile = StartupMarks.DragFileFrom(args);
 
         // The clean-up command runs before anything else and opens no window (Windows only: the sandbox adapters of
         // the other systems come with their own spikes, ADR 0010). With any other arguments nothing is built or read here: the window comes first.

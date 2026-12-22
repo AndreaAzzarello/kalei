@@ -211,7 +211,7 @@ function Write-Report($Cleanup) {
 }
 
 function Copy-ToHost {
-    $dest = '\\tsclient\E\KaleiVM-10a\risultati'
+    $dest = '\\tsclient\E\Kalei\vm-10a\risultati'
     if (Test-Path '\\tsclient\E') {
         try {
             New-Item -ItemType Directory -Force -Path $dest | Out-Null
@@ -221,7 +221,7 @@ function Copy-ToHost {
         } catch { Write-Warn 'Copia automatica non riuscita.' }
     }
     Write-Warn 'Il disco E: del PC non e'' condiviso (serve la sessione avanzata). Copia a mano dalla VM:'
-    Write-Info ('  ' + $Out + '\report-10a.json, report-10a.txt, misure-10a.jsonl   ->   E:\KaleiVM-10a\risultati\')
+    Write-Info ('  ' + $Out + '\report-10a.json, report-10a.txt, misure-10a.jsonl   ->   E:\Kalei\vm-10a\risultati\')
 }
 
 function Finish([bool]$Cancelled) {
@@ -235,7 +235,7 @@ function Finish([bool]$Cancelled) {
     $ok = Write-Report $cleanup
     if ($ok) { Copy-ToHost }
     if (-not $cleanup.ok) { Write-Warn 'La pulizia non e'' confermata: dopo aver messo al sicuro il report torna al checkpoint della VM.' }
-    Write-Info 'Quando i file sono sul PC, scrivi a Claude: "Ho il report 10a, leggi E:\KaleiVM-10a\risultati\report-10a.json"'
+    Write-Info 'Quando i file sono sul PC, scrivi a Claude: "Ho il report 10a, leggi E:\Kalei\vm-10a\risultati\report-10a.json"'
 }
 
 # ---------------------------------------------------------------------------------------------------- main

@@ -15,11 +15,19 @@ internal static class WindowFixture
 {
     public static readonly ModuleCatalog Catalog = ModuleCatalog.LoadFolder(ModuleCatalogTests.ShippedModules);
 
-    private sealed class FixedInspector(InspectedFile file) : IFileInspector
+    private sealed class FixedInspector(InspectedFile file, Task? gate) : IFileInspector
     {
         public SourceStamp? Stamp(string path) => null;
 
-        public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) => Task.FromResult(file);
+        public async Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken)
+        {
+            if (gate is not null)
+            {
+                await gate; // a load that the test finishes by hand
+            }
+
+            return file;
+        }
     }
 
     /// <summary>A converter that the test finishes by hand, so a window can be held in any state of ticket 10b with no timer.</summary>
@@ -33,12 +41,15 @@ internal static class WindowFixture
 
         public CancellationToken Token { get; private set; }
 
+        public string? TargetFormat { get; private set; }
+
         /// <summary>Completes once the window has reached the converter (it re-reads the file first).</summary>
         public Task Called => _called.Task.WaitAsync(TimeSpan.FromSeconds(60));
 
         public Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress, CancellationToken cancellationToken)
         {
             Progress = progress;
+            TargetFormat = targetFormat;
             Token = cancellationToken;
             _called.TrySetResult();
             return Answer.Task;
@@ -92,10 +103,12 @@ internal static class WindowFixture
 
     /// <summary>Opens the window at the given client size, with the file loaded (null: the empty state), and lets layout and the first frames finish.</summary>
     public static async Task<(MainWindow Window, MainViewModel Model)> OpenAsync(double width, double height, string language, InspectedFile? file, bool dark = false, bool animations = false,
-        IFileConverter? converter = null, IShellReveal? reveal = null)
+        IFileConverter? converter = null, IShellReveal? reveal = null, Task<StartupResult>? ready = null, InspectedFile? inspected = null, string? dragMarks = null, Task? inspectGate = null)
     {
-        var model = new MainViewModel(new FixedInspector(file ?? new InspectedFile { Name = "" }), Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer(language), converter, reveal);
-        var window = new MainWindow(model, () => animations, null) { Width = width, Height = height, WindowStartupLocation = WindowStartupLocation.Manual };
+        var text = new Localizer(language);
+        var start = ready ?? Task.FromResult(new StartupResult(Catalog, true, 0));
+        var model = new MainViewModel(new FixedInspector(file ?? inspected ?? new InspectedFile { Name = "" }, inspectGate), start, text, converter, reveal);
+        var window = new MainWindow(model, () => animations, null, text, start, dragMarks) { Width = width, Height = height, WindowStartupLocation = WindowStartupLocation.Manual };
         Application.Current!.RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
         window.Show();
         if (file is not null)

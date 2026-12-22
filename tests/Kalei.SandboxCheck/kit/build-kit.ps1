@@ -1,10 +1,9 @@
 # Builds the kit for the reference VM (ticket 07b) from the repository. Windows PowerShell 5.1 or PowerShell 7. ASCII only.
-#     .\tests\Kalei.SandboxCheck\kit\build-kit.ps1                      # -> E:\KaleiVM-07b
-#     .\tests\Kalei.SandboxCheck\kit\build-kit.ps1 -Target C:\some\dir
+#     .\tests\Kalei.SandboxCheck\kit\build-kit.ps1 -Target E:\Kalei\vm-<ticket>     # -Target is required: no ticket number is written in the script
 # The Worker is published as shipped: trimmed and ReadyToRun (its csproj, ticket 09a). Ticket 09a, cold Hello of that Worker:
-#     .\tests\Kalei.SandboxCheck\kit\build-kit.ps1 -Target E:\KaleiVM-09a-r2r
+#     .\tests\Kalei.SandboxCheck\kit\build-kit.ps1 -Target E:\Kalei\vm-09a-r2r
 # Replaces worker\, tools\, lib\, avvia.ps1 and LEGGIMI.txt. NEVER touches stato\ or risultati\ (data is never deleted).
-param([string]$Target = 'E:\KaleiVM-07b')
+param([Parameter(Mandatory)][string]$Target)
 $ErrorActionPreference = 'Stop'
 $kit = $PSScriptRoot
 $repo = (Resolve-Path (Join-Path $kit '..\..\..')).Path

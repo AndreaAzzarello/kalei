@@ -100,6 +100,15 @@ A solid 2 px border drawn inside the client area (not the system frame: the DWM 
 - Measures (ticket 12a, 2026-12-18): inner radius 52 DIP, outer radius 120 DIP (ring 68 DIP, 240 DIP across, fits the 460 DIP client height at 200%), gap 4° (3.6 DIP inside, 8.4 DIP outside, so the two 1 px borders leave a visible gap); labels 16 px SemiBold.
 - **Format labels are upper case** (WEBP, PNG, XLSX…): the embedded Bricolage subset has only A–Z, 0–9 and `. + -`, so a lower-case letter would fall back to another font. Anyone adding a Format keeps its label inside that subset (or changes the subset and the TRD first).
 
+### Progress ring
+After a release on a Slice the Donut closes and a ring takes its place at the point of release (ticket 12b). It is the same Conversion as the bar of the window, so it is shown only while that runs.
+- 48 DIP across, a stroke of 4 DIP, held 4 DIP inside the window. The track is the `outline` token; the arc is the Category accent, clockwise from twelve o'clock, as long as the progress. With no progress known only the full track is drawn. It never turns and never pulses (nothing loops, as for the window edge).
+- Contrast against `bg`: the arc is the accent (at least 5.1:1) and the track is `outline` (3.2:1 or more), in both themes for every Category; the pixels are measured in `ProgressRingTests`.
+- It is a button: a click cancels the Conversion, the same command as Cancel, disabled with it while the Worker stops. The pointer over it shows the surface colour and a tooltip ("Cancel conversion"). It is not focusable and not in the tab order: the keyboard keeps the Cancel button.
+
+### Note while a drag is refused
+A drag the window does not take (several files, a folder, a shortcut, a Conversion in progress) shows one line of text in a surface box with the `outline` border under the cursor, in the interface font; at the end of the drag the same sentence is shown in the window and read by a screen reader.
+
 ### Donut faces
 Targets are taken from the [matrix](conversion-matrix.md) with the Source Format excluded. Up to 8 targets on the front Face, ordered by how common they are; a back Face exists only when more than 8 remain, and the "Mouse wheel: more formats" hint is hidden when there is none.
 

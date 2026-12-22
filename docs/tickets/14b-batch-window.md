@@ -16,3 +16,6 @@ The user drops many files or a whole folder, sees one status per file and conver
 3. The Batch has one target Format; Cancel all and Retry failed buttons work.
 4. With mixed files the target list and the Donut offer the Format rule set; with none, "These files have no format in common. Convert them in separate groups." appears, the Donut does not open and nothing starts.
 5. A Batch with at least one failed file ends with the window edge in the error colour, an error icon and the text "N failed" ([design brief](../design-brief.md#window-edge)); with none failed it ends with the Done edge.
+
+## Note from ticket 12b (2026-12-21)
+The window refuses several files and folders today (`DropCheck.Of`, keys `drop.refused.many` and `drop.refused.folder`; see the note in [14a](14a-batch-engine.md)). This ticket removes both refusals, lets the Donut open for a Batch with the Format rule (criterion 4), and replaces the tests of 12b that expect the refusal (`DragWindowTests`, `DropCheckTests`).

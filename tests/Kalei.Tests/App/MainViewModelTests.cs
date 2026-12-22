@@ -232,4 +232,35 @@ public sealed class MainViewModelTests
         Assert.Contains(nameof(MainViewModel.Category), changed);
         Assert.Contains(nameof(MainViewModel.CanConvert), changed);
     }
+
+    [Theory]
+    [InlineData("en", "drop.refused.many", "Drop one file at a time.")]
+    [InlineData("it", "drop.refused.many", "Trascina un file alla volta.")]
+    [InlineData("en", "drop.refused.busy", "Wait for the conversion to finish.")]
+    [InlineData("it", "drop.refused.folder", "Le cartelle non si possono ancora trascinare. Trascina un file.")]
+    public async Task A_refusal_says_why_and_leaves_the_state_and_the_card_alone(string language, string key, string expected)
+    {
+        var vm = Make(Png(), language);
+        await vm.LoadAsync("C:\\x\\photo.png");
+        var (state, name, chosen) = (vm.State, vm.FileName, vm.SelectedTarget);
+
+        vm.Refuse(key);
+
+        Assert.Equal(expected, vm.DropMessage);
+        Assert.DoesNotContain("\\", vm.DropMessage);
+        Assert.Equal((state, name, chosen), (vm.State, vm.FileName, vm.SelectedTarget));
+
+        vm.Refuse(null);
+        Assert.Null(vm.DropMessage);
+        Assert.Equal((state, name, chosen), (vm.State, vm.FileName, vm.SelectedTarget));
+    }
+
+    [Fact]
+    public async Task A_refusal_is_taken_away_by_the_next_file()
+    {
+        var vm = Make(Png());
+        vm.Refuse("drop.refused.many");
+        await vm.LoadAsync("C:\\x\\photo.png");
+        Assert.Null(vm.DropMessage);
+    }
 }
