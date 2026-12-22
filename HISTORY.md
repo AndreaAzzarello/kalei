@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 12b: manual checks passed
+- Criteria 6 and 9 on the Windows 11 PC (two monitors, scales 150 and 200 %, Reduce animations, Narrator): all steps ok. Criterion 7 on the VM (Windows 10 22H2, method of ticket 04): second frame median 37.3 ms, maximum 76.4 ms (limit 100), 10 of 10; first run after the copy 44.6 ms. Figures in the ticket.
+- `build-kit.ps1` (startup kit and sandbox check): `-Target` is now required, no ticket number is written in the scripts.
+
 ## 2026-12-22 — VM kits move to `E:\Kalei\vm-<ticket>`
 - The kits and their results now live under `E:\Kalei\vm-<ticket>` (from the VM: `\\tsclient\E\Kalei\vm-<ticket>`); old results are archived in `E:\Kalei\risultati-vm`. `build-kit.ps1` of the startup kit defaults to `E:\Kalei\vm-12b`, that of the sandbox check to `E:\Kalei\vm-07b`; the kit texts and `avvia.ps1` paths follow. Older HISTORY entries and ticket-0 keep the paths of their day. Nothing in `E:\Kalei` was touched.
 - Warm start of 12b measured again on a quiet PC (CPU 8 to 19 % during the rounds, 10 alternating rounds): second frame median `main` 472.4 ms, branch 471.8 ms, difference -0.6 ms (-0.12 %), under the limit (30 ms, 5 %).
