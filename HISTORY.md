@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 14a, step 2: the targets of a Batch
+- `BatchRunner.Offer`: `FormatRule` of the Donut library on the rows that can be converted; none of them: nothing offered, without calling the rule. Faces in the order of `TargetFormats.FaceOrder`.
+- `Kalei.Core` now references `Kalei.Donut` (the note of ticket 11 expected it; the library is pure .NET with no dependency). Named `BatchRunner`: the analyser refuses a type ending in "Queue".
+
 ## 2026-12-22 — Ticket 14a, step 1: what a drop of files and folders becomes
 - `BatchScanner` (Core): files and folders to rows (path, subfolder under the dropped folder, Format, targets, one skip reason), headers only; above the Batch limit `E_COUNT` and no row (it stops at the first row over). Folder walk by hand with `AttributesToSkip = 0` and `IgnoreInaccessible = false`: the defaults would drop hidden and denied entries silently.
 - Dropped by hand is taken even if hidden, system or a link; inside a folder those are skipped, links are told from other reparse points by `LinkTarget` (cloud files not tried). A dropped junction is walked, inner ones are not. Same file twice counts once (paths compared without case).

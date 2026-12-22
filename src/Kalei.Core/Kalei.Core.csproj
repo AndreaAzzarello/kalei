@@ -5,4 +5,9 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The Format rule of a Batch (tickets 11 and 14a). Pure .NET, no dependencies of its own. -->
+    <ProjectReference Include="..\Kalei.Donut\Kalei.Donut.csproj" />
+  </ItemGroup>
+
 </Project>
