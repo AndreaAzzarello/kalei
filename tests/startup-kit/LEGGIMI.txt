@@ -11,8 +11,8 @@ Il Worker sta in app\worker\ (la sandbox ha accesso solo a quella cartella).
 
 Sulla VM (Hyper-V Windows 10 22H2, 2 vCPU, 4 GB, SSD SATA, Defender attivo: il checkpoint "aggiornato")
 ------------------------------------------------------------------------------------------------------
-1. Sul PC: .\tests\startup-kit\build-kit.ps1 -Target E:\KaleiVM-10a      (circa 10 minuti)
-2. Ripristina il checkpoint "aggiornato", copia la cartella E:\KaleiVM-10a in C:\KaleiStart.
+1. Sul PC: .\tests\startup-kit\build-kit.ps1 -Target E:\Kalei\vm-10a      (circa 10 minuti)
+2. Ripristina il checkpoint "aggiornato", copia la cartella E:\Kalei\vm-10a in C:\KaleiStart.
 3. In una PowerShell NORMALE (non elevata):
        cd C:\KaleiStart
        Set-ExecutionPolicy -Scope Process Bypass
@@ -20,7 +20,7 @@ Sulla VM (Hyper-V Windows 10 22H2, 2 vCPU, 4 GB, SSD SATA, Defender attivo: il c
 4. Lascia fare: lo script riavvia la VM 10 volte e riprende da solo. Dopo ogni riavvio entra (senza password) e NON
    toccare nulla per 150 s: compare la finestra di Kalei e si chiude da sola.
 5. A fine corsa il report e' in C:\KaleiStart\risultati (report-10a.txt, report-10a.json, misure-10a.jsonl), copiato
-   in E:\KaleiVM-10a\risultati se il disco E: e' condiviso (sessione avanzata), altrimenti copialo a mano.
+   in E:\Kalei\vm-10a\risultati se il disco E: e' condiviso (sessione avanzata), altrimenti copialo a mano.
    Poi scrivi a Claude: "Ho il report 10a".
 
 Altre modalita
@@ -51,8 +51,8 @@ alla mediana degli altri giri; il verdetto vale per tutti i 10 giri validi.
 
 Sulla VM (la stessa copia del kit di 10a, rifatta dal branch)
 -------------------------------------------------------------
-1. Sul PC: .\tests\startup-kit\build-kit.ps1 -Target E:\KaleiVM-12b      (circa 10 minuti; copia anche drag.ps1)
-2. Ripristina il checkpoint "aggiornato", copia la cartella E:\KaleiVM-12b in C:\KaleiStart. Accedi alla VM dallo schermo.
+1. Sul PC: .\tests\startup-kit\build-kit.ps1 -Target E:\Kalei\vm-12b      (circa 10 minuti; copia anche drag.ps1)
+2. Ripristina il checkpoint "aggiornato", copia la cartella E:\Kalei\vm-12b in C:\KaleiStart. Accedi alla VM dallo schermo.
 3. In una PowerShell NORMALE (non elevata):
        cd C:\KaleiStart
        Set-ExecutionPolicy -Scope Process Bypass
@@ -60,7 +60,7 @@ Sulla VM (la stessa copia del kit di 10a, rifatta dal branch)
 4. A ogni giro compare la finestra di Kalei: da Esplora file trascina UN file immagine sulla finestra e tienilo fermo sopra.
    Circa 3 secondi dopo il drag-enter lo script chiude Kalei da solo: a quel punto rilascia o premi Esc. Ne apre un'altra. Dopo 10 giri
    lancia --remove-sandbox (la pulizia) e scrive il report.
-5. Il report e' in C:\KaleiStart\risultati (report-12b.txt, report-12b.json, misure-12b.jsonl). Copialo in E:\KaleiVM-12b\risultati
+5. Il report e' in C:\KaleiStart\risultati (report-12b.txt, report-12b.json, misure-12b.jsonl). Copialo in E:\Kalei\vm-12b\risultati
    se il disco E: non e' condiviso. Poi scrivi a Claude: "Ho il report 12b".
 
 Altre modalita

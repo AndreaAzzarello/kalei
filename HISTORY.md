@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — VM kits move to `E:\Kalei\vm-<ticket>`
+- The kits and their results now live under `E:\Kalei\vm-<ticket>` (from the VM: `\\tsclient\E\Kalei\vm-<ticket>`); old results are archived in `E:\Kalei\risultati-vm`. `build-kit.ps1` of the startup kit defaults to `E:\Kalei\vm-12b`, that of the sandbox check to `E:\Kalei\vm-07b`; the kit texts and `avvia.ps1` paths follow. Older HISTORY entries and ticket-0 keep the paths of their day. Nothing in `E:\Kalei` was touched.
+- Warm start of 12b measured again on a quiet PC (CPU 8 to 19 % during the rounds, 10 alternating rounds): second frame median `main` 472.4 ms, branch 471.8 ms, difference -0.6 ms (-0.12 %), under the limit (30 ms, 5 %).
+
 ## 2026-12-21 — Ticket 12b, VM method decided, flaky ring test
 - Owner decision for criterion 7: the method of ticket 04 (a new process for each of the 10 runs, no reboots), because it measures the reaction to the drag and not the cold start. `drag.ps1` now reports the first run after the copy (cold files, Defender) on its own, with the median of the other runs; the verdict is on all 10 valid runs. Kit text and the ticket note updated.
 - The ring click test did not fail again: 0 failures in 50 runs alone, 10 of the App namespace and 10 of the whole suite (the suite also failed on other tests under load: see #79, comment added with the exact message and frequency). The test already settles the layout and says what it hit.

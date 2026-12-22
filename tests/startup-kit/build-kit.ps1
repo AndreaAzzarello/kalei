@@ -1,9 +1,9 @@
 # Builds the kit for the reference VM (ticket 10a, criterion 8: cold start of the real window). Windows PowerShell 5.1 or PowerShell 7. ASCII only.
-#     .\tests\startup-kit\build-kit.ps1                          # -> E:\KaleiVM-10a
+#     .\tests\startup-kit\build-kit.ps1                          # -> E:\Kalei\vm-12b (E:\Kalei\vm-<ticket>)
 #     .\tests\startup-kit\build-kit.ps1 -Target C:\some\dir
 # The App and the Worker are published as they ship (self-contained, trimmed, ReadyToRun), each in its own folder: app\ and app\worker\.
 # Replaces app\, lib\, avvia.ps1 and LEGGIMI.txt. NEVER touches stato\ or risultati\ (data is never deleted).
-param([string]$Target = 'E:\KaleiVM-10a')
+param([string]$Target = 'E:\Kalei\vm-12b')
 $ErrorActionPreference = 'Stop'
 $kit = $PSScriptRoot
 $repo = (Resolve-Path (Join-Path $kit '..\..')).Path

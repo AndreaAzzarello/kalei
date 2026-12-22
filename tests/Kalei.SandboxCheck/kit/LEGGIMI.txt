@@ -1,10 +1,10 @@
 KALEI - TICKET 07b: SANDBOX DEL WORKER E HELLO A FREDDO SULLA VM (issue #9)
 ==========================================================================
 VM: Hyper-V "Kalei-Win10-Ref" (Windows 10 22H2, 2 vCPU, 4 GB). Il kit NON richiede l'SDK .NET: e' tutto self-contained.
-Kit NUOVO e separato dai precedenti (E:\KaleiVM, E:\KaleiVM-W7): non li usa e non li tocca.
+Kit NUOVO e separato dai precedenti (E:\KaleiVM, E:\KaleiVM-W7): non li usa e non li tocca (i risultati vecchi sono archiviati in E:\Kalei\risultati-vm).
 La VM ora entra senza password: questo kit NON usa accesso automatico, UAC, segreti LSA o password.
 
-NOTA TICKET 09a: il Worker del kit e' quello distribuito, trimmed e ReadyToRun (E:\KaleiVM-09a-r2r, vedi build-kit.ps1).
+NOTA TICKET 09a: il Worker del kit e' quello distribuito, trimmed e ReadyToRun (E:\Kalei\vm-09a-r2r, vedi build-kit.ps1).
   Il numero da confermare e' "statisticheFreddoDopoStart" del report: sulla VM il Worker 07b (senza libvips, senza ReadyToRun) era a 720 ms.
 
 COSA FA
@@ -32,7 +32,7 @@ PRIMA DI COMINCIARE
 
 PASSO PER PASSO
  1) Copia il kit nella VM, su disco LOCALE (non lanciare da \\tsclient: l'avvio a freddo misurerebbe la rete):
-        Copy-Item -Path '\\tsclient\E\KaleiVM-07b' -Destination 'C:\KaleiSandbox' -Recurse
+        Copy-Item -Path '\\tsclient\E\Kalei\vm-07b' -Destination 'C:\KaleiSandbox' -Recurse
     (il percorso di destinazione NON deve contenere spazi.)
 
  2) Start > "Windows PowerShell" (clic normale) e scrivi:
@@ -48,14 +48,14 @@ PASSO PER PASSO
 
  4) A fine misure lo script toglie tutto cio' che ha creato (profilo AppContainer e
     accesso alle cartelle), scrive il report e, se la sessione avanzata e' attiva, lo copia nel disco E: del PC
-    (E:\KaleiVM-07b\risultati). Controlla nel report la riga "Pulizia ... ok".
+    (E:\Kalei\vm-07b\risultati). Controlla nel report la riga "Pulizia ... ok".
 
  5) Se la copia automatica non c'e', copia a mano dalla VM:
-        C:\KaleiSandbox\risultati\report-07b.json, report-07b.txt, misure-07b.jsonl   ->   E:\KaleiVM-07b\risultati\
+        C:\KaleiSandbox\risultati\report-07b.json, report-07b.txt, misure-07b.jsonl   ->   E:\Kalei\vm-07b\risultati\
     Il report NON contiene percorsi personali, nome utente o nome del computer (se la sanificazione fallisce non lo scrive).
 
  6) Quando i file sono sul PC, scrivimi nella chat di Claude:
-        "Ho il report 07b, leggi E:\KaleiVM-07b\risultati\report-07b.json"
+        "Ho il report 07b, leggi E:\Kalei\vm-07b\risultati\report-07b.json"
 
  7) SOLO DOPO aver messo al sicuro il report: torna al checkpoint "aggiornato". Sul PC host, PowerShell come amministratore:
         Get-VMCheckpoint -VMName 'Kalei-Win10-Ref' | Select-Object Name, CreationTime
