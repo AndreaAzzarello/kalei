@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 15, step 3: review (ponytail)
+- Accepted: the cancellation callback of the dialog posts `Close` only if the window is still visible (the answer may have closed it a moment before); `NameTaken` uses the full path of the folder like the Broker. Nothing else found: Skip opens nothing, the checks run again after the answer, a late file is never replaced, no name reaches a log.
+
 ## 2026-12-22 — Ticket 15, step 2: Output folder, dialog and the window behind it
 - Card: a one-line Output row (label, folder name or "Next to the source file", Choose folder…), and "Use the source folder" only when a folder was chosen; it replaces the first, taller layout that made the existing `The_worst_card_fits` fail at 560x460 and 480x440 (content 401 against 356 and 336). The picker is `StorageProvider.OpenFolderPickerAsync`; a folder with no local path or a relative one is refused with a line on the card and nothing changes. The folder lives in `MainViewModel.OutputFolder` (memory only) and goes to the Conversion in place of the Source's folder.
 - `NameClashDialog` (modal Window, Keep both default with the focus, Tab: checkbox, Keep both, Skip; Esc, the X and Alt+F4 are Skip for this file only; no Replace). Opening and closing it never changes the main window's state: the Conversion stays in Converting, so `IsBusy` already refuses a drop, a second Convert, Remove and a folder change while it is open (tests with `DragDrop` on the window behind it, which the headless platform does not block). The Cancel ring is hidden while it is open. A cancelled token closes it. After Skip the focus goes to Convert (the existing focus rule after Converting) and the line "Nothing converted: name.ext already exists." is a polite live region.

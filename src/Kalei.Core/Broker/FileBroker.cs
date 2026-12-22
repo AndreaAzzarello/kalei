@@ -23,7 +23,7 @@ public sealed class FileBroker(ConversionJournal journal)
     {
         try
         {
-            return Path.Exists(Path.Combine(outputFolder, FirstName(sourcePath, targetFormat)));
+            return Path.Exists(Path.Combine(Path.GetFullPath(outputFolder), FirstName(sourcePath, targetFormat)));
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException)
         {

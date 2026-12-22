@@ -55,7 +55,13 @@ public sealed partial class NameClashDialog : Window
     public async Task<ClashReply> AskAsync(Window owner, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var _ = cancellationToken.Register(() => Dispatcher.UIThread.Post(Close));
+        using var _ = cancellationToken.Register(() => Dispatcher.UIThread.Post(() =>
+        {
+            if (IsVisible) // the answer may have closed it a moment before
+            {
+                Close();
+            }
+        }));
         await ShowDialog(owner);
         cancellationToken.ThrowIfCancellationRequested();
         return Reply;
