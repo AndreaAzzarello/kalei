@@ -2,12 +2,15 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 14a, advisor before the pull request
+- A dropped link that cannot be resolved for lack of access no longer stops the whole scan. Limits table: Parallel Workers "at least 1". Ticket 14a: the Preview measure with real photographs is deferred.
+
 ## 2026-12-22 — Ticket 14a, review (ponytail)
 - One finding: a subfolder that would be skipped (hidden, link, too deep) and was also dropped by hand gave a "skipped" row and its files converted. Now it gets no row; test added (it failed before).
 
 ## 2026-12-22 — Ticket 14a, documents
 - Ticket 14a: the rules decided, what is done and what is not (the 10,000-file run on the VM). Note in 14b: how to call the engine, the manual check of "Apply to all", Retry with only cancelled files.
-- Seen while testing, not from this ticket: headless App tests sometimes fail with "a different thread owns it" (2 of 8 runs of the App tests alone, no App file changed), and `LoaderWhitelistTests` with a file still open (#79).
+- Seen while testing (no App file changed; not compared with `main`): headless App tests sometimes fail with "a different thread owns it" (2 of 8 runs of the App tests alone, no App file changed), and `LoaderWhitelistTests` with a file still open (#79).
 
 ## 2026-12-22 — Ticket 14a, step 4: measure tool for the reference VM
 - `Kalei.SandboxCheck batch-files` and `batch`: a Batch with the real sandbox and Worker, in a process of its own; JSON with time per file, peak working set of the Core process and of the Workers, journal entries and temporary files left.

@@ -39,4 +39,5 @@ Ticket 12b refuses a drag of several files, a folder or a shortcut with a messag
 - "Ask every time": when two Conversions of the same Batch want one free name at the same moment, the second may get `(1)` without a question (the choice of ticket 15: asked before the Worker runs, never twice).
 - A Conversion that fails in a chosen folder may leave the empty subfolder made for it.
 - Starting Workers at the same moment failed (`ParallelStartTests`); the launcher now starts one at a time. Not covered: two Kalei processes starting at once.
+- Deferred: the Preview measure with real photographs ([ipc-spec](../ipc-spec.md), Probe and Preview timeouts): it is not about the engine and needs real files.
 - Not tried: files kept only in the cloud (OneDrive). Windows downloads them when the header is read, as today for a single file.

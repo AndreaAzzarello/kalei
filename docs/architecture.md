@@ -107,7 +107,7 @@ Initial values: tickets 07b, 09a and 14a measure memory, time and Batch size on 
 | Folder depth | 32 | yes | 64 | Core | `E_DEPTH` |
 | Worker memory | 2 GB | yes | 4 GB | OS sandbox / watchdog | `E_MEM` |
 | Timeout per Conversion | 2 min + 1 min per 100 MB, at most 15 min | yes (the 15 min cap) | 30 min | Core watchdog | `E_TIME` |
-| Parallel Workers | min(cores ÷ 2, 4, 4 GB ÷ Worker memory) | no | – | Queue | – |
+| Parallel Workers | min(cores ÷ 2, 4, 4 GB ÷ Worker memory), at least 1 | no | – | Queue | – |
 | XLSX / archives | expansion ratio ≤ 100:1, total uncompressed ≤ 1 GB, no nested archives | no | – | Worker, Core confirms | `E_BOMB` |
 | YAML | at most 100 aliases, depth 64 | no | – | Worker | `E_COMPLEX` |
 | JSON, XML | depth 64 | no | – | Worker | `E_COMPLEX` |

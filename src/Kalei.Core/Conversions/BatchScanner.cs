@@ -93,9 +93,9 @@ public static class BatchScanner
             {
                 key = new DirectoryInfo(folder).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? folder;
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // a broken link: listing it fails below and says so
+                // a broken or denied link: listing it fails below and says so
             }
 
             walk.Folder(folder, key, Path.GetFileName(folder), depth: 0); // a drive root has no name, so nothing wraps its content
