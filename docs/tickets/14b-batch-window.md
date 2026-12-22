@@ -22,3 +22,10 @@ The window refuses several files and folders today (`DropCheck.Of`, keys `drop.r
 
 ## Note from ticket 15 (2026-12-22)
 Criterion 2 of ticket [15](15-name-clash-and-output-folder.md) ("Apply to all covers the current Batch only") was proved with automatic tests only, because there is no Batch yet. Check it by hand here, with `--ask-on-conflict` or the Settings selector: a Batch with three taken names, tick Apply to all on the first, the other two follow without a question; a second Batch asks again.
+
+## Note from ticket 14a (2026-12-22)
+- Engine: `BatchScanner.Scan` (blocking: off the UI thread), `BatchRunner.Offer` and `RunAsync` (`progress` is called from several threads; `previous` is Retry).
+- **Check by hand on the published App** that "Apply to all" covers the current Batch only (the note of ticket 15; in 14a it is proved with automatic tests and the real sandbox only).
+- Retry must be available also with no failed file and only cancelled ones: the label has to fit both, propose it in the plan of this ticket.
+- The window has its own check of the file after the question (`MainViewModel`, stamp); a Batch has none beyond the Core's. Decide whether it needs one.
+- A Batch (2 Workers) can run beside the inspections (2 Workers): decide whether that sum is fine.
