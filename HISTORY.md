@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 13, step 4: burst with the real sandbox
+- `InspectionBurstTests` (real Windows sandbox, scripted Worker, 3 runs green, 0.5 s each): three drops in a row show the last file with its preview, 2 or 3 Workers were started (the Probe and the Preview of the last file, and perhaps the Probe of the first that began before the second drop came; none for the middle one), and every one of them has exited.
+
 ## 2026-12-22 — Ticket 13, step 3: debounce of the drops, the header off the UI thread
 - `MainViewModel.LoadAsync(path, chosen)`: the first drop is read at once. A drop that comes while another is being read, or within 150 ms of the last one, cancels the older read (its Workers close at once) and waits until 150 ms pass with no newer drop (`Task.Delay` on the model clock), so a burst reads the first and the last file only. A release on a Slice (`chosen`) never waits; Remove during the wait reads nothing and does not throw. The delay sits before the read, so the card and the 12b release path are untouched in the normal case of one file.
 - The read is started with `Task.Run`: `LateInspector` continues on the caller when the start-up is already done, so the header of the file (`ReadHeader`, a file read) used to run on the UI thread. A test fails if the inspector is called on the UI thread.
