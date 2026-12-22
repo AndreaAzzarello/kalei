@@ -43,7 +43,7 @@ public sealed class App : Application
         var limits = new ConversionLimits(); // one instance: the limit the window names is the limit the Conversion enforces
         var converter = new LateConverter(ready.Task, catalog => new ConversionRunner(launcher, catalog, new NoLog(), journal, limits));
         var text = new Localizer(System.Globalization.CultureInfo.CurrentUICulture.Name);
-        var model = new MainViewModel(inspector, ready.Task, text, converter, new WindowsShellReveal(), limits);
+        var model = new MainViewModel(inspector, ready.Task, text, converter, new WindowsShellReveal(), limits) { AskOnClash = StartupMarks.AskOnConflict };
 
         return new MainWindow(model, WindowsAnimations.Enabled, () =>
         {

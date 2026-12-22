@@ -9,60 +9,6 @@
         FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif" FontSize="14">
 
   <Window.Styles>
-    <!-- Focus ring of the brief: 2 px in the accent, 2 px away from the control. -->
-    <Style Selector="Button, ListBoxItem">
-      <Setter Property="FocusAdorner">
-        <FocusAdornerTemplate>
-          <Border BorderThickness="2" BorderBrush="{DynamicResource AccentBrush}" CornerRadius="12" Margin="-4" />
-        </FocusAdornerTemplate>
-      </Setter>
-    </Style>
-
-    <Style Selector="Button.primary">
-      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
-      <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Height" Value="40" />
-      <Setter Property="Padding" Value="24,0" />
-      <Setter Property="FontSize" Value="16" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.primary:pointerover /template/ ContentPresenter, Button.primary:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
-    </Style>
-    <Style Selector="Button.primary:disabled">
-      <Setter Property="Opacity" Value="0.4" />
-    </Style>
-    <Style Selector="Button.primary:disabled /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
-    </Style>
-
-    <Style Selector="Button.secondary">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Height" Value="40" />
-      <Setter Property="Padding" Value="20,0" />
-      <Setter Property="FontSize" Value="16" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.secondary:pointerover /template/ ContentPresenter, Button.secondary:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-    </Style>
-    <Style Selector="Button.secondary:disabled">
-      <Setter Property="Opacity" Value="0.4" />
-    </Style>
-    <Style Selector="Button.secondary:disabled /template/ ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" />
-    </Style>
-
     <!-- A target Format: a chip, the chosen one filled with the accent. -->
     <Style Selector="#TargetList ListBoxItem">
       <Setter Property="MinWidth" Value="64" />
@@ -200,6 +146,22 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+        </StackPanel>
+
+        <!-- Output folder (ticket 15): one line next to Choose, so the worst card still fits at 200%. The name wraps in two lines at most and ends in an ellipsis; the whole path is in the tooltip and the screen-reader name. Back to the source folder shows only when a folder was chosen. -->
+        <StackPanel IsVisible="{Binding IsIdle}" Spacing="8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="{Binding OutputLabel}" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
+              <TextBlock Text="{Binding OutputFolderLabel}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                         ToolTip.Tip="{Binding OutputFolderA11y}" AutomationProperties.Name="{Binding OutputFolderA11y}" />
+            </StackPanel>
+            <Button x:Name="OutputChooseButton" Grid.Column="1" Classes="secondary" Content="{Binding OutputChooseLabel}" Click="OnChooseFolderClick" />
+          </Grid>
+          <Button x:Name="OutputResetButton" Classes="secondary" HorizontalAlignment="Left" Content="{Binding OutputResetLabel}"
+                  IsVisible="{Binding HasChosenFolder}" Click="OnSourceFolderClick" />
+          <TextBlock x:Name="OutputNoteLine" Text="{Binding OutputNote}" TextWrapping="Wrap"
+                     AutomationProperties.LiveSetting="Polite" IsVisible="{Binding OutputNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
 
         <Button x:Name="ConvertButton" Classes="primary" HorizontalAlignment="Right" Content="{Binding ConvertLabel}"

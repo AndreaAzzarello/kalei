@@ -21,28 +21,40 @@ public sealed record ClashReply(ClashAnswer Answer, bool ApplyToAll);
 /// <summary>
 /// "Ask every time" for one run (a single file now, one Batch in ticket 14a). The caller makes one rule per run and drops it at the end,
 /// so "Apply to all" covers that run only and is never stored. Without a rule the Conversion renames automatically.
+/// Parallel Conversions put their questions one at a time: a second one waits, and is not asked at all if the first got "Apply to all".
 /// </summary>
+#pragma warning disable CA1001 // the semaphore's wait handle is never read, so it holds no operating-system resource (as in FileInspector)
 public sealed class ClashRule(Func<ClashQuestion, CancellationToken, Task<ClashReply>> ask)
 {
+    private readonly SemaphoreSlim _oneAtATime = new(1, 1);
     private ClashAnswer? _forAll;
 
     /// <summary>How many files of the run come after the one being converted; the caller keeps it up to date.</summary>
     public int Remaining { get; set; }
 
     /// <summary>The answer for this clash: the one given to "Apply to all", or the user's. Throws <see cref="OperationCanceledException"/> if the token is cancelled while asking.</summary>
-    internal async Task<ClashAnswer> DecideAsync(string outputName, string folder, CancellationToken cancellationToken)
+    public async Task<ClashAnswer> DecideAsync(string outputName, string folder, CancellationToken cancellationToken)
     {
-        if (_forAll is { } answer)
+        await _oneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            return answer;
-        }
+            if (_forAll is { } answer)
+            {
+                return answer;
+            }
 
-        var reply = await ask(new ClashQuestion(outputName, folder, Remaining > 0), cancellationToken).ConfigureAwait(false);
-        if (reply.ApplyToAll)
+            var reply = await ask(new ClashQuestion(outputName, folder, Remaining > 0), cancellationToken).ConfigureAwait(false);
+            if (reply.ApplyToAll)
+            {
+                _forAll = reply.Answer;
+            }
+
+            return reply.Answer;
+        }
+        finally
         {
-            _forAll = reply.Answer;
+            _oneAtATime.Release();
         }
-
-        return reply.Answer;
     }
 }
+#pragma warning restore CA1001

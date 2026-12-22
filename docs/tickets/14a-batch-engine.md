@@ -20,3 +20,6 @@ The Core takes many files or folders, decides what to convert, runs the Conversi
 
 ## Note from ticket 12b (2026-12-21)
 Ticket 12b refuses a drag of several files, a folder or a shortcut with a message (`drop.refused.many`, `drop.refused.folder`, `drop.refused.shortcut`, in `DropCheck.Of` and `MainWindow.Drag.cs`). When the Batch arrives those refusals must go: the many and folder cases become a Batch (ticket [14b](14b-batch-window.md) changes the window); the shortcut one stays unless the Batch follows `.lnk` and `.url` as the engine's "symbolic link" rule does. Remove the keys and their tests with them.
+
+## Note from ticket 15 (2026-12-22)
+`ConversionRunner.ConvertAsync` takes an optional `ClashRule` and returns `ConversionResult.Skipped` when the user declines a clash: that is the reason "clash declined". The Queue makes **one `ClashRule` per Batch** (so "Apply to all" covers that Batch only and is never stored) and keeps `ClashRule.Remaining` equal to the number of files still to come: the dialog shows "Apply to all" only when it is above zero. The rule puts its questions one at a time, so parallel Conversions can share it. The manual check of "Apply to all" with a real Batch moves here and to 14b.

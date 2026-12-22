@@ -296,7 +296,7 @@ public sealed partial class MainWindow
 
     private void UpdateRing()
     {
-        CancelRing.IsVisible = _ringArmed && Model?.IsConverting == true;
+        CancelRing.IsVisible = _ringArmed && !_asking && Model?.IsConverting == true;
         Ring.Value = Model is { IsIndeterminate: false } model ? model.ProgressValue : -1;
     }
 

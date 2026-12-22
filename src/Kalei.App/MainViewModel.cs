@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Kalei.Core.Broker;
 using Kalei.Core.Conversions;
 using Kalei.Core.Ipc;
 using Kalei.Core.Platform;
@@ -40,6 +41,12 @@ public enum EdgeSignal
 
 /// <summary>One line of the target list.</summary>
 public sealed record TargetItem(string Format, string Label);
+
+/// <summary>Puts a name clash to the user (ticket 15). Called off the UI thread by the Core: the implementation shows its dialog on the UI thread and ends it when the token is cancelled.</summary>
+public interface IClashPrompt
+{
+    Task<ClashReply> AskAsync(ClashQuestion question, CancellationToken cancellationToken);
+}
 
 /// <summary>
 /// What the main window shows and does for a single file. No window code: it is tested without one. The file is read only by the
@@ -85,6 +92,79 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     private TargetItem? _selected;
     private IReadOnlyList<string> _notices = [];
     private bool _ready;
+    private string? _outputFolder;
+    private string? _outputNote;
+
+    /// <summary>"Ask every time" for a name that is taken. Off means the automatic <c>name (1).ext</c>. No Settings control yet (ticket 24): the test-only start argument <c>--ask-on-conflict</c> sets it.</summary>
+    public bool AskOnClash { get; set; }
+
+    /// <summary>Set by the window, which owns the dialog.</summary>
+    public IClashPrompt? ClashPrompt { get; set; }
+
+    /// <summary>The folder the user chose for the Outputs, or null for "next to the source file". Kept while Kalei runs (ticket 24 will store it).</summary>
+    public string? OutputFolder => _outputFolder;
+
+    public bool HasChosenFolder => _outputFolder is not null;
+
+    /// <summary>What the Output row says: the name of the chosen folder, or "Next to the source file".</summary>
+    public string OutputFolderLabel => _outputFolder is { } folder ? FolderName(folder) : text["output.source"];
+
+    /// <summary>For a screen reader and the tooltip: the whole path of the chosen folder.</summary>
+    public string OutputFolderA11y => text.Format("output.a11y", _outputFolder ?? text["output.source"]);
+
+    public string OutputLabel => text["output.label"];
+
+    public string OutputChooseLabel => text["output.choose"];
+
+    public string OutputResetLabel => text["output.reset"];
+
+    public string OutputPickerTitle => text["picker.output.title"];
+
+    /// <summary>A line on the card, read aloud: a skipped clash or a folder that cannot be used. Goes at the next Convert, change of folder or file.</summary>
+    public string? OutputNote { get => _outputNote; private set => Set(ref _outputNote, value); }
+
+    /// <summary>The folder from the picker, as a local path. A folder with no local path (or a relative one) is refused with a line on the card and nothing changes.</summary>
+    public bool ChooseOutputFolder(string? localPath)
+    {
+        if (IsBusy)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(localPath) || !Path.IsPathFullyQualified(localPath))
+        {
+            OutputNote = text["output.unsupported"];
+            return false;
+        }
+
+        SetOutputFolder(localPath);
+        return true;
+    }
+
+    /// <summary>Back to "next to the source file".</summary>
+    public void UseSourceFolder()
+    {
+        if (!IsBusy)
+        {
+            SetOutputFolder(null);
+        }
+    }
+
+    private void SetOutputFolder(string? folder)
+    {
+        _outputFolder = folder;
+        OutputNote = null;
+        Raise(nameof(OutputFolder));
+        Raise(nameof(HasChosenFolder));
+        Raise(nameof(OutputFolderLabel));
+        Raise(nameof(OutputFolderA11y));
+    }
+
+    private static string FolderName(string folder)
+    {
+        var name = Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        return name.Length > 0 ? name : folder; // a drive root has no name: show it whole
+    }
 
     public MainState State
     {
@@ -374,7 +454,9 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         ConversionResult result;
         try
         {
-            result = await converter.ConvertAsync(path, Path.GetDirectoryName(path) ?? "", target.Format, new UiProgress(this), run.Token).ConfigureAwait(true);
+            // One rule per Convert: "Apply to all" will cover a Batch (ticket 14a) and never outlives it.
+            var rule = AskOnClash && ClashPrompt is { } prompt ? new ClashRule(prompt.AskAsync) : null;
+            result = await converter.ConvertAsync(path, _outputFolder ?? Path.GetDirectoryName(path) ?? "", target.Format, new UiProgress(this), run.Token, rule).ConfigureAwait(true);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -388,6 +470,11 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         if (result.Succeeded)
         {
             await ShowDoneAsync(result.OutputPath!).ConfigureAwait(true);
+        }
+        else if (result.Skipped)
+        {
+            OutputNote = text.Format("card.skipped", FileBroker.FirstName(path, target.Format)); // not an error: back to the card, the format still chosen
+            State = TargetChosenOrDropped();
         }
         else if (cancelled || result.Error == ErrorCode.Cancelled)
         {
@@ -440,6 +527,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     {
         _error = null;
         _outputPath = null;
+        OutputNote = null;
         DoneName = DoneSize = "";
         Raise(nameof(ErrorMessage));
         Raise(nameof(ErrorCodeText));

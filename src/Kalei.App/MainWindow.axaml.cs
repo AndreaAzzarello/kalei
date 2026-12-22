@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
         _ready = ready;
         _dragMarksFile = dragMarksFile;
         DataContext = viewModel;
+        viewModel.ClashPrompt = this;
         _firstFramesDone = firstFramesDone;
         _animations = animationsEnabled;
         _accent = new AccentTransition((SolidColorBrush)Application.Current!.Resources["AccentBrush"]!, Bloom, animationsEnabled);

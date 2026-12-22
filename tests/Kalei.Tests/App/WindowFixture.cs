@@ -43,6 +43,9 @@ internal static class WindowFixture
 
         public string? TargetFormat { get; private set; }
 
+        /// <summary>The rule the window passed (ticket 15); null when it is not in "ask" mode.</summary>
+        public ClashRule? Clash { get; private set; }
+
         /// <summary>Completes once the window has reached the converter (it re-reads the file first).</summary>
         public Task Called => _called.Task.WaitAsync(TimeSpan.FromSeconds(60));
 
@@ -51,6 +54,7 @@ internal static class WindowFixture
             Progress = progress;
             TargetFormat = targetFormat;
             Token = cancellationToken;
+            Clash = clash;
             _called.TrySetResult();
             return Answer.Task;
         }

@@ -389,4 +389,29 @@ public sealed class NameClashTests(SandboxFixture sandbox) : IDisposable
 
         Assert.Equal(Path.Combine(deep, "photo (1).webp"), result.OutputPath);
     }
+
+    [Fact]
+    public async Task Two_Conversions_at_once_put_one_question_at_a_time_and_Apply_to_all_spares_the_second()
+    {
+        var asked = 0;
+        var inside = 0;
+        var overlapped = false;
+        var first = new TaskCompletionSource<ClashReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var rule = new ClashRule(async (_, _) =>
+        {
+            overlapped |= Interlocked.Increment(ref inside) > 1;
+            Interlocked.Increment(ref asked);
+            var reply = await first.Task;
+            Interlocked.Decrement(ref inside);
+            return reply;
+        });
+
+        var one = rule.DecideAsync("a.webp", _root.Path, TestContext.Current.CancellationToken);
+        var two = rule.DecideAsync("b.webp", _root.Path, TestContext.Current.CancellationToken);
+        first.SetResult(new ClashReply(ClashAnswer.Skip, true));
+
+        Assert.Equal([ClashAnswer.Skip, ClashAnswer.Skip], await Task.WhenAll(one, two).WaitAsync(Watchdog, TestContext.Current.CancellationToken));
+        Assert.Equal(1, asked);
+        Assert.False(overlapped);
+    }
 }
