@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 13, step 6: how long the newest file waits
+- `InspectionLimitTests` measures what a burst costs the newest file when the older Workers ignore Cancel (3 runs): with one older inspection in its grace the newest file gets the free slot in 1 to 2 ms; with two older ones both holding a slot it waits 505 to 510 ms (the 500 ms grace), not the 3 s of a Conversion. Typical case: the debounce only (150 ms after the last drop).
+- The plan said the superseded Workers are closed before new ones start; the code does not wait for them to end but relies on the limit of two, which gives the same: a cancelled request leaves the queue at once, a cancelled Probe starts no Preview, and a slot comes back only after its Worker has ended. Commit 41bb198 is the final newline of `CancelledLoadTests` (the format check), with no entry of its own.
+
 ## 2026-12-22 — Ticket 13, step 5: review (ponytail)
 - Accepted: while a drop waits for the debounce the old card is still on screen, so Convert could start on it and the new card would then replace it under the running Conversion. `LoadAsync` now looks at `IsBusy` again after the wait and after the read (a test fails without it: the read of the new file started). Discarded: the tap stream of `InspectionLimitTests` (70 lines for one test; it is what puts the session past its Hello so the Cancel really goes through the grace, which is the figure the owner asked for).
 

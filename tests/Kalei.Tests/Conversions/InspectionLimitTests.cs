@@ -33,7 +33,8 @@ public sealed class InspectionLimitTests : IDisposable
     {
         private readonly Lock _gate = new();
         private readonly List<IEnded> _workers = [];
-        private readonly TaskCompletionSource _requestWritten = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly Dictionary<int, TaskCompletionSource> _opened = [];
+        private int _openCount;
         private readonly Dictionary<int, TaskCompletionSource> _signals = [];
 
         public int Started { get; private set; }
@@ -52,8 +53,14 @@ public sealed class InspectionLimitTests : IDisposable
             }
         }
 
-        /// <summary>Completes when the Core has written the Hello and the request to a Worker: the session is then past its Hello, so a Cancel goes through the grace.</summary>
-        public Task RequestWritten => _requestWritten.Task;
+        /// <summary>Completes when the Core has written the Hello and the request to the n-th Worker to get there (1-based): its session is then past the Hello, so a Cancel goes through the grace.</summary>
+        public Task OpenOf(int n)
+        {
+            lock (_gate)
+            {
+                return Opened(n).Task;
+            }
+        }
 
         /// <summary>Completes when the n-th Worker (1-based) has been started.</summary>
         public Task StartOf(int n)
@@ -69,13 +76,22 @@ public sealed class InspectionLimitTests : IDisposable
             lock (_gate)
             {
                 MaxLive = Math.Max(MaxLive, _workers.Count(w => !w.Ended) + 1);
-                var worker = new TappedWorker(new InProcessWorker(behaviour), _requestWritten);
+                var worker = new TappedWorker(new InProcessWorker(behaviour), () =>
+                {
+                    lock (_gate)
+                    {
+                        Opened(++_openCount).TrySetResult();
+                    }
+                });
                 _workers.Add(worker);
                 Started++;
                 Signal(Started).TrySetResult();
                 return worker;
             }
         }
+
+        private TaskCompletionSource Opened(int n) =>
+            _opened.TryGetValue(n, out var signal) ? signal : _opened[n] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         private TaskCompletionSource Signal(int n) =>
             _signals.TryGetValue(n, out var signal) ? signal : _signals[n] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -87,14 +103,14 @@ public sealed class InspectionLimitTests : IDisposable
         private readonly InProcessWorker _inner;
         private int _flushes;
 
-        public TappedWorker(InProcessWorker inner, TaskCompletionSource requestWritten)
+        public TappedWorker(InProcessWorker inner, Action requestWritten)
         {
             _inner = inner;
             ToWorker = new TapStream(inner.ToWorker, () =>
             {
                 if (Interlocked.Increment(ref _flushes) == 2)
                 {
-                    requestWritten.TrySetResult();
+                    requestWritten();
                 }
             });
         }
@@ -230,7 +246,7 @@ public sealed class InspectionLimitTests : IDisposable
         var inspector = Inspector(launcher); // the times the App uses
         using var cancel = new CancellationTokenSource();
         var run = inspector.InspectAsync(File("a.png"), cancel.Token);
-        await launcher.RequestWritten.WaitAsync(Watchdog, TestContext.Current.CancellationToken); // past the Hello: the Cancel now goes through the grace
+        await launcher.OpenOf(1).WaitAsync(Watchdog, TestContext.Current.CancellationToken); // past the Hello: the Cancel now goes through the grace
 
         var clock = Stopwatch.StartNew();
         await cancel.CancelAsync();
@@ -240,5 +256,55 @@ public sealed class InspectionLimitTests : IDisposable
         TestContext.Current.SendDiagnosticMessage($"Cancel of a silent inspection Worker took {took.TotalMilliseconds:F0} ms (grace {FileInspector.CancelGrace.TotalMilliseconds:F0} ms)");
         Assert.True(launcher.AllEnded);
         Assert.True(took < WatchdogTimes.Default.CancelGrace, $"took {took}"); // the grace of a Conversion is 3 s; a read-only request needs less
+    }
+
+    /// <summary>Starts n inspections of Workers that ignore Cancel, waits until all are past their Hello, then cancels them all and asks for one more; returns how long that one waits for its Worker.</summary>
+    private async Task<TimeSpan> WaitOfNewestAsync(int older)
+    {
+        var launcher = new SlotLauncher("Heartbeats");
+        var inspector = Inspector(launcher);
+        var tokens = Enumerable.Range(0, older + 1).Select(_ => new CancellationTokenSource()).ToArray();
+        try
+        {
+            var runs = new List<Task<InspectedFile>>();
+            for (var i = 0; i < older; i++)
+            {
+                runs.Add(inspector.InspectAsync(File($"{older}-{i}.png"), tokens[i].Token));
+                await launcher.OpenOf(i + 1).WaitAsync(Watchdog, TestContext.Current.CancellationToken);
+            }
+
+            foreach (var token in tokens.Take(older))
+            {
+                await token.CancelAsync();
+            }
+
+            var clock = Stopwatch.StartNew();
+            runs.Add(inspector.InspectAsync(File($"{older}-new.png"), tokens[older].Token));
+            await launcher.StartOf(older + 1).WaitAsync(Watchdog, TestContext.Current.CancellationToken);
+            var waited = clock.Elapsed;
+
+            await launcher.OpenOf(older + 1).WaitAsync(Watchdog, TestContext.Current.CancellationToken);
+            await tokens[older].CancelAsync();
+            await Task.WhenAll(runs).WaitAsync(Watchdog, TestContext.Current.CancellationToken);
+            Assert.True(launcher.MaxLive <= 2);
+            return waited;
+        }
+        finally
+        {
+            foreach (var token in tokens)
+            {
+                token.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task The_newest_file_waits_at_most_the_grace_for_a_Worker_even_if_the_older_ones_ignore_Cancel()
+    {
+        var typical = await WaitOfNewestAsync(older: 1); // one slot is still free
+        var worst = await WaitOfNewestAsync(older: 2); // both slots are held by Workers in their grace
+
+        TestContext.Current.SendDiagnosticMessage($"Newest file waits for a Worker: {typical.TotalMilliseconds:F0} ms with one older inspection in its grace, {worst.TotalMilliseconds:F0} ms with two (grace {FileInspector.CancelGrace.TotalMilliseconds:F0} ms)");
+        Assert.True(worst < WatchdogTimes.Default.CancelGrace, $"waited {worst}"); // not the 3 s of a Conversion
     }
 }
