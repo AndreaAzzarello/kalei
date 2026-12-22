@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 14a, step 3: the Conversions of a Batch
+- `BatchRunner.RunAsync`: in order, at most N at once, one outcome per row; a failure or an exception stays on its row; Cancel ends the running and waiting rows as cancelled; Retry is the same call with the earlier outcomes (failed and cancelled only). One `ClashRule` per run; `Remaining` counts the files not finished, the running ones included.
+- Chosen folder: the dropped tree is created just before each file, never through a link already there, never the chosen folder itself again (`E_IO`).
+- Parallel writes: Broker and journal share nothing but folders (guid names with `CreateNew`: `ConversionJournal.Begin`, `FileBroker.Open`; final name by a move that never replaces: `BrokeredConversion.Commit`). No change needed; `ParallelBrokerTests` shows it (4 at once, 25 rounds).
+
 ## 2026-12-22 — Ticket 14a: Workers started at the same moment failed to start
 - Found by the first Batch test with the real sandbox: `E_SANDBOX` on some files. One launcher, 4 starts together: `CreateAppContainerProfile` answered 0x8000FFFF or 0x8007000A (even for a profile that exists) and `CreateProcess` failed with 2. It was there before; nothing started Conversions in parallel until now (the inspection starts up to 2).
 - Fix: `WindowsSandboxLauncher.Start` holds one static lock for the whole start, profile included (before, only the handle inheritance). Test `ParallelStartTests` (25 rounds of 4) failed every run before and passed 4 of 4 after. Not covered: two Kalei processes starting at once.
