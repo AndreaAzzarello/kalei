@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
+using Avalonia.Threading;
 
 namespace Kalei.App;
 
@@ -63,6 +64,10 @@ public sealed partial class MainWindow : Window
                     break;
                 case nameof(MainViewModel.DropMessage):
                     UpdateRefusal();
+                    break;
+                case nameof(MainViewModel.OutputNote) when viewModel.OutputNote is not null:
+                    // On a small window the card can be taller than the room: the line the user must read comes into view (it is also announced).
+                    Dispatcher.UIThread.Post(OutputNoteLine.BringIntoView, DispatcherPriority.Background);
                     break;
             }
         };

@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 15, step 4: the window's own check after the question (advisor)
+- Found by the advisor: the Core looks again at the header, pair, options and size after the answer, but not at the window's own check (the stamp: exists, size, last write, Format). A Source deleted or renamed while the dialog was open ended as E_IO with "Couldn't write the file…", and a different PNG under the limit was converted while the card still showed the old one. Now the model wraps the prompt: after Keep both it compares the stamp again (off the UI thread); if it differs, the answer becomes Skip and the window does what it does for a changed file (back to the Drop zone, "The file changed or was moved. Drop it again."). A Skip the user chose is left alone. Tests: changed and gone, and the user's Skip.
+- The Skip line stops at three lines (ellipsis; the whole text stays the accessible name) and the window brings it into view: on the worst card at 560x460 and 480x440 any line makes the card taller than the room, so it scrolls (test `The_Skip_line_on_the_worst_card_is_short_and_within_reach`, both languages, both sizes). `--ask-on-conflict` does not combine with `--drag-marks` (that one matches only its own two arguments): the comment says so and a test covers the argument.
+
 ## 2026-12-22 — Ticket 15, step 3: review (ponytail)
 - Accepted: the cancellation callback of the dialog posts `Close` only if the window is still visible (the answer may have closed it a moment before); `NameTaken` uses the full path of the folder like the Broker. Nothing else found: Skip opens nothing, the checks run again after the answer, a late file is never replaced, no name reaches a log.
 

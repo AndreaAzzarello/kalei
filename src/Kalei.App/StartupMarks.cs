@@ -54,7 +54,7 @@ public static class StartupMarks
     /// <summary>The file named after <c>--startup-marks</c>, or null if the arguments are anything else.</summary>
     public static string? FileFrom(string[] args) => args is [Argument, { Length: > 0 } file] ? file : null;
 
-    /// <summary>True if <c>--ask-on-conflict</c> is among the arguments (alone or with <c>--drag-marks</c>).</summary>
+    /// <summary>True if <c>--ask-on-conflict</c> is among the arguments. It does not combine with <c>--drag-marks</c> or <c>--startup-marks</c>, which only match their own two arguments.</summary>
     public static bool AskOnConflictFrom(string[] args) => args.Contains(AskOnConflictArgument, StringComparer.Ordinal);
 
     /// <summary>The file named after <c>--drag-marks</c>, or null if the arguments are anything else.</summary>

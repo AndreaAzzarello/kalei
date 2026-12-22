@@ -160,7 +160,7 @@
           </Grid>
           <Button x:Name="OutputResetButton" Classes="secondary" HorizontalAlignment="Left" Content="{Binding OutputResetLabel}"
                   IsVisible="{Binding HasChosenFolder}" Click="OnSourceFolderClick" />
-          <TextBlock x:Name="OutputNoteLine" Text="{Binding OutputNote}" TextWrapping="Wrap"
+          <TextBlock x:Name="OutputNoteLine" Text="{Binding OutputNote}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                      AutomationProperties.LiveSetting="Polite" IsVisible="{Binding OutputNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
 

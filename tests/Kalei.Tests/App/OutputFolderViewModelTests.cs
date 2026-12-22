@@ -20,6 +20,7 @@ public sealed class OutputFolderViewModelTests : IDisposable
 
     // The model waits the debounce before a file that follows another (ticket 13): the test moves this clock, nothing waits for real.
     private readonly FakeTimeProvider _clock = new();
+    private readonly Inspector _inspector = new();
 
     private string Source => Path.Combine(_folder, "photo.png");
 
@@ -28,7 +29,10 @@ public sealed class OutputFolderViewModelTests : IDisposable
         public Task<InspectedFile> InspectAsync(string path, CancellationToken cancellationToken) =>
             Task.FromResult(new InspectedFile { Name = Path.GetFileName(path), Length = 1_572_864, Format = "png", Category = "image" });
 
-        public SourceStamp? Stamp(string path) => new(1, DateTime.UnixEpoch, "png");
+        /// <summary>What the file looks like now; a test changes it to say that the file changed.</summary>
+        public SourceStamp? Current { get; set; } = new(1, DateTime.UnixEpoch, "png");
+
+        public SourceStamp? Stamp(string path) => Current;
     }
 
     private sealed class Converter(Func<ClashRule?, CancellationToken, Task<ConversionResult>> behaviour) : IFileConverter
@@ -80,7 +84,7 @@ public sealed class OutputFolderViewModelTests : IDisposable
 
     private async Task<MainViewModel> ReadyAsync(Converter converter, string language = "en", bool ask = false, Prompt? prompt = null, RevealLog? reveal = null)
     {
-        var vm = new MainViewModel(new Inspector(), Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer(language), converter, reveal, null, _clock)
+        var vm = new MainViewModel(_inspector, Task.FromResult(new StartupResult(Catalog, true, 0)), new Localizer(language), converter, reveal, null, _clock)
         {
             AskOnClash = ask,
             ClashPrompt = prompt,
@@ -311,5 +315,46 @@ public sealed class OutputFolderViewModelTests : IDisposable
         Assert.True(prompt.Token.IsCancellationRequested);
         Assert.Equal(MainState.TargetChosen, vm.State);
         Assert.Null(vm.OutputNote);
+    }
+
+    [Theory]
+    [InlineData("changed")]
+    [InlineData("gone")]
+    public async Task A_Source_that_changed_or_went_while_the_question_was_open_sends_the_window_back_to_the_Drop_zone(string what)
+    {
+        var prompt = new Prompt();
+        var converter = new Converter(async (clash, token) =>
+            await clash!.DecideAsync("photo.webp", _folder, token) == ClashAnswer.Skip ? new ConversionResult { Skipped = true } : new ConversionResult { OutputPath = "x.webp" });
+        var vm = await ReadyAsync(converter, ask: true, prompt: prompt);
+
+        var running = vm.ConvertAsync();
+        await prompt.WasAsked;
+        _inspector.Current = what == "gone" ? null : new SourceStamp(2, DateTime.UnixEpoch.AddHours(1), "png"); // another file, or none
+        prompt.Reply.SetResult(new ClashReply(ClashAnswer.KeepBoth, ApplyToAll: true));
+        await running;
+
+        Assert.Equal(MainState.Empty, vm.State);
+        Assert.Equal("The file changed or was moved. Drop it again.", vm.DropMessage);
+        Assert.Null(vm.OutputNote);
+        Assert.Equal("", vm.ErrorMessage);
+        Assert.Equal(EdgeSignal.None, vm.Edge);
+    }
+
+    [Fact]
+    public async Task A_Skip_answered_by_the_user_is_not_taken_for_a_changed_file()
+    {
+        var prompt = new Prompt();
+        var converter = new Converter(async (clash, token) =>
+            await clash!.DecideAsync("photo.webp", _folder, token) == ClashAnswer.Skip ? new ConversionResult { Skipped = true } : new ConversionResult { OutputPath = "x.webp" });
+        var vm = await ReadyAsync(converter, ask: true, prompt: prompt);
+
+        var running = vm.ConvertAsync();
+        await prompt.WasAsked;
+        _inspector.Current = null;
+        prompt.Reply.SetResult(new ClashReply(ClashAnswer.Skip, false));
+        await running;
+
+        Assert.Equal(MainState.TargetChosen, vm.State); // the user said Skip: nothing to do with the file
+        Assert.NotNull(vm.OutputNote);
     }
 }

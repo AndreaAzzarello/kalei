@@ -94,4 +94,12 @@ public sealed class StartupMarksTests : IDisposable
         Assert.DoesNotContain(Environment.UserName, text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(Environment.MachineName, text, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Theory]
+    [InlineData(true, "--ask-on-conflict")]
+    [InlineData(false)]
+    [InlineData(false, "--ask")]
+    [InlineData(false, "--startup-marks", "marks.json")]
+    public void The_ask_on_conflict_argument_is_found_only_when_it_is_there(bool expected, params string[] args) =>
+        Assert.Equal(expected, StartupMarks.AskOnConflictFrom(args));
 }

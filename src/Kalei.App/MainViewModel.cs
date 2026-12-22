@@ -452,10 +452,25 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         }
 
         ConversionResult result;
+        var changedWhileAsking = false;
         try
         {
             // One rule per Convert: "Apply to all" will cover a Batch (ticket 14a) and never outlives it.
-            var rule = AskOnClash && ClashPrompt is { } prompt ? new ClashRule(prompt.AskAsync) : null;
+            // The answer can take minutes. The check before Convert (stamp) is no longer true after it: if the file changed or went, Keep both becomes Skip
+            // and the window does what it does for a file that changed (back to the Drop zone), not a Conversion of something the card no longer shows.
+            var rule = AskOnClash && ClashPrompt is { } prompt
+                ? new ClashRule(async (question, token) =>
+                {
+                    var reply = await prompt.AskAsync(question, token).ConfigureAwait(false);
+                    if (reply.Answer == ClashAnswer.KeepBoth && inspector.Stamp(path) != _stamp)
+                    {
+                        changedWhileAsking = true;
+                        return new ClashReply(ClashAnswer.Skip, ApplyToAll: false);
+                    }
+
+                    return reply;
+                })
+                : null;
             result = await converter.ConvertAsync(path, _outputFolder ?? Path.GetDirectoryName(path) ?? "", target.Format, new UiProgress(this), run.Token, rule).ConfigureAwait(true);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -470,6 +485,11 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         if (result.Succeeded)
         {
             await ShowDoneAsync(result.OutputPath!).ConfigureAwait(true);
+        }
+        else if (result.Skipped && changedWhileAsking)
+        {
+            Reset();
+            DropMessage = text["card.changed"];
         }
         else if (result.Skipped)
         {
