@@ -2,6 +2,11 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 14a, step 1: what a drop of files and folders becomes
+- `BatchScanner` (Core): files and folders to rows (path, subfolder under the dropped folder, Format, targets, one skip reason), headers only; above the Batch limit `E_COUNT` and no row (it stops at the first row over). Folder walk by hand with `AttributesToSkip = 0` and `IgnoreInaccessible = false`: the defaults would drop hidden and denied entries silently.
+- Dropped by hand is taken even if hidden, system or a link; inside a folder those are skipped, links are told from other reparse points by `LinkTarget` (cloud files not tried). A dropped junction is walked, inner ones are not. Same file twice counts once (paths compared without case).
+- Limits: files per Batch 10,000 (max 100,000), depth 32 (max 64, the dropped folder is 0), Workers min(cores / 2, 4, 4 GB / Worker memory), at least 1. Tests: `BatchScannerTests` (20), 10,000 and 10,001 with real files.
+
 ## 2026-12-22 — Ticket 15, journal recovery with an Output folder that is gone (owner question 3)
 - Checked: the recovery never crashed on a folder that is not there, but it deleted the entry (a `DirectoryNotFoundException` counted as "nothing to remove"), so a partial file on a stick pulled out, or on a share that could not be reached, stayed for good when the drive came back. Test `An_entry_whose_Output_folder_is_gone_is_kept_and_the_file_is_removed_when_the_folder_comes_back` failed before the fix (entry lost). Fix: `TryRecover` keeps the entry when the folder does not exist (`Directory.Exists`) and retries at the next start. Cost: an entry whose folder was removed for good stays in the journal folder (a few bytes, one `Directory.Exists` per start). Not measured: how long `Directory.Exists` takes on a share that does not answer (the recovery runs after the second frame, off the window's start, but the Conversions wait for it).
 
