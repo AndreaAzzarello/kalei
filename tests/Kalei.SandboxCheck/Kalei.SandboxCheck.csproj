@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <Compile Include="..\Kalei.FakeWorker\FakeCatalog.cs" Link="FakeCatalog.cs" />
+    <Compile Include="..\Kalei.Tests\Images\PngEncoder.cs" Link="PngEncoder.cs" />
   </ItemGroup>
 
   <ItemGroup>

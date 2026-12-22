@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 14a, step 4: measure tool for the reference VM
+- `Kalei.SandboxCheck batch-files` and `batch`: a Batch with the real sandbox and Worker, in a process of its own; JSON with time per file, peak working set of the Core process and of the Workers, journal entries and temporary files left.
+- Smoke run on the Windows 11 PC (16 CPUs, 2 Workers): 500 small PNGs to WebP, all done, 120.8 ms per file, Core peak 73 MB, Worker 31 MB; three 8000 x 8000: 1.4 s each, Worker 407 MB. The 10,000 run on the VM is still to do.
+
 ## 2026-12-22 — Ticket 14a, step 3: the Conversions of a Batch
 - `BatchRunner.RunAsync`: in order, at most N at once, one outcome per row; a failure or an exception stays on its row; Cancel ends the running and waiting rows as cancelled; Retry is the same call with the earlier outcomes (failed and cancelled only). One `ClashRule` per run; `Remaining` counts the files not finished, the running ones included.
 - Chosen folder: the dropped tree is created just before each file, never through a link already there, never the chosen folder itself again (`E_IO`).
