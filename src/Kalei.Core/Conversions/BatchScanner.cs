@@ -85,6 +85,7 @@ public static class BatchScanner
             }
         }
 
+        walk.Dropped.UnionWith(folders);
         foreach (var folder in folders)
         {
             var key = folder;
@@ -111,6 +112,9 @@ public static class BatchScanner
         private readonly int _maxDepth = Math.Min(limits.MaxFolderDepth, ConversionLimits.HardMaxFolderDepth);
 
         public List<BatchItem> Items { get; } = [];
+
+        /// <summary>The folders dropped by hand: found inside another one they get no skip row, because they are walked anyway.</summary>
+        public HashSet<string> Dropped { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public bool TooMany { get; private set; }
 
@@ -172,7 +176,7 @@ public static class BatchScanner
             {
                 Folder(entry.FullName, key, Path.Combine(subfolder, entry.Name), depth + 1);
             }
-            else
+            else if (!Dropped.Contains(entry.FullName))
             {
                 Add(key, new BatchItem { Path = entry.FullName, Subfolder = subfolder, Skip = skip });
             }

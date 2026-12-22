@@ -204,6 +204,20 @@ public sealed class BatchScannerTests : IDisposable
     }
 
     [Fact]
+    public void A_folder_that_would_be_skipped_but_was_also_dropped_has_no_skip_row()
+    {
+        var top = Folder("top");
+        var secret = Folder("top", "secret");
+        Png(secret);
+        File.SetAttributes(secret, FileAttributes.Directory | FileAttributes.Hidden);
+
+        var item = Assert.Single(Scan(top, secret).Items);
+
+        Assert.Null(item.Skip);
+        Assert.Equal("a.png", Path.GetFileName(item.Path));
+    }
+
+    [Fact]
     public void Ten_thousand_files_are_taken_and_one_more_refuses_the_whole_Batch()
     {
         var top = Folder("many");

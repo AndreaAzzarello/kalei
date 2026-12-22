@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-22 — Ticket 14a, review (ponytail)
+- One finding: a subfolder that would be skipped (hidden, link, too deep) and was also dropped by hand gave a "skipped" row and its files converted. Now it gets no row; test added (it failed before).
+
 ## 2026-12-22 — Ticket 14a, documents
 - Ticket 14a: the rules decided, what is done and what is not (the 10,000-file run on the VM). Note in 14b: how to call the engine, the manual check of "Apply to all", Retry with only cancelled files.
 - Seen while testing, not from this ticket: headless App tests sometimes fail with "a different thread owns it" (2 of 8 runs of the App tests alone, no App file changed), and `LoaderWhitelistTests` with a file still open (#79).
