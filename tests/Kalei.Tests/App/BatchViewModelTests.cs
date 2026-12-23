@@ -111,7 +111,9 @@ public sealed class BatchViewModelTests : IDisposable
         await vm.ConvertAsync().WaitAsync(Watchdog, TestContext.Current.CancellationToken);
 
         Assert.Equal((EdgeSignal.Error, "Converted: 1. 1 failed"), (vm.Edge, vm.Summary));
-        Assert.Equal("Failed · The file is damaged. Try another copy. Error code E_CORRUPT", Row(vm, "b.png").Text);
+        // The code before the sentence: a row that is cut short loses the end of the sentence, never the code.
+        Assert.Equal("Failed · E_CORRUPT · The file is damaged. Try another copy.", Row(vm, "b.png").Text);
+        Assert.Equal("b.png, Failed, The file is damaged. Try another copy. Error code E_CORRUPT", Row(vm, "b.png").AccessibleName);
         Assert.Equal((true, "Retry (1)", vm.Summary), (vm.CanRetry, vm.RetryBatchLabel, vm.AssertiveAnnouncement));
 
         converter.Run = null;

@@ -78,7 +78,7 @@ The set must remain distinguishable for common colour-vision deficiencies; icon 
 Content is left-aligned except the Drop zone message (centred). After a drop, the Drop zone shrinks into a file card (name, real Format, size, preview) and the target row appears below. In a Batch the card becomes a list with one status per row and one target Format for the whole Batch (1.0).
 
 ## Batch layout
-The list takes the free height between the header and the actions and always keeps two rows (480x440 and 200% included). A row is 44 DIP: a status icon, the name with its dropped folder, and the status in words with the reason; the chosen row shows the whole reason. In a Batch only, the target label sits beside the chips and "Show in folder" and "Use the source folder" are icon buttons with their words as name and tooltip.
+The list takes the free height between the header and the actions and always keeps two rows (480x440 and 200% included). A row is 44 DIP: a status icon, the name with its dropped folder, and the status in words with the reason; the chosen or focused row shows the whole reason. The error code comes before the sentence, so that a cut row keeps it. In a Batch only, the target label sits beside the chips and "Show in folder" and "Use the source folder" are icon buttons with their words as name and tooltip.
 
 ## Window edge
 A solid 2 px border drawn inside the client area (not the system frame: the DWM border-colour attribute exists only on Windows 11, and 1.0 also supports Windows 10 22H2). No glow, blur or shadow (principle 2).

@@ -296,13 +296,19 @@ public sealed partial class MainViewModel
 
     private void Describe(BatchRow row, BatchOutcome outcome, string target, long length = 0)
     {
-        var detail = outcome.Status switch
+        var (shown, spoken) = ("", "");
+        if (outcome.Status == BatchStatus.Skipped && outcome.Skip is { } reason)
         {
-            BatchStatus.Skipped when outcome.Skip is { } reason => text["skip." + reason.ToString().ToLowerInvariant()],
-            BatchStatus.Failed when outcome.Error is { } code => $"{ErrorText(code, target, length)} {text.Format("error.code", WireName(code))}",
-            _ => "",
-        };
-        row.Show(outcome.Status, text["batch.status." + outcome.Status.ToString().ToLowerInvariant()], detail, outcome.OutputPath);
+            shown = spoken = text["skip." + reason.ToString().ToLowerInvariant()];
+        }
+        else if (outcome.Status == BatchStatus.Failed && outcome.Error is { } code)
+        {
+            var message = ErrorText(code, target, length);
+            shown = $"{WireName(code)} · {message}"; // the code first: the end of a row is what gets cut
+            spoken = $"{message} {text.Format("error.code", WireName(code))}";
+        }
+
+        row.Show(outcome.Status, text["batch.status." + outcome.Status.ToString().ToLowerInvariant()], shown, spoken, outcome.OutputPath);
     }
 
     private void LeaveBatch()

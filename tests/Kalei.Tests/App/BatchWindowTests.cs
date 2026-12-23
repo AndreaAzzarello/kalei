@@ -122,6 +122,12 @@ public sealed class BatchWindowTests : IDisposable
         await model.ConvertAsync().WaitAsync(Watchdog, TestContext.Current.CancellationToken);
         HeadlessApp.Settle(window);
         var list = Named<ListBox>(window, "BatchList");
+        // With the focus and no selection (Tab into the list), the row already shows its whole reason.
+        list.ContainerFromIndex(1)!.Focus(NavigationMethod.Tab);
+        HeadlessApp.Settle(window);
+        Assert.Null(list.SelectedItem);
+        Assert.Equal(TextWrapping.Wrap, list.ContainerFromIndex(1)!.GetVisualDescendants().OfType<TextBlock>().Last().TextWrapping);
+
         list.SelectedIndex = 0;
         list.ContainerFromIndex(0)!.Focus();
 

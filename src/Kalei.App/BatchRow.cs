@@ -29,11 +29,13 @@ public sealed class BatchRow(BatchItem item) : ViewModelBase
     /// <summary>True from "queued" to the end of this row, in the run in progress.</summary>
     internal bool InRun { get; set; }
 
-    internal void Show(BatchStatus status, string word, string detail, string? outputPath)
+    /// <param name="shown">The reason as the row writes it; empty without one.</param>
+    /// <param name="spoken">The same reason as a sentence, for a screen reader and the tooltip.</param>
+    internal void Show(BatchStatus status, string word, string shown, string spoken, string? outputPath)
     {
         OutputPath = outputPath;
         Status = status;
-        Text = detail.Length == 0 ? word : $"{word} · {detail}";
-        AccessibleName = detail.Length == 0 ? $"{Name}, {word}" : $"{Name}, {word}, {detail}";
+        Text = shown.Length == 0 ? word : $"{word} · {shown}";
+        AccessibleName = spoken.Length == 0 ? $"{Name}, {word}" : $"{Name}, {word}, {spoken}";
     }
 }

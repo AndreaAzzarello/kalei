@@ -74,7 +74,7 @@
     <Style Selector="#BatchList TextBlock.detail">
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
-    <Style Selector="#BatchList ListBoxItem:selected TextBlock.detail">
+    <Style Selector="#BatchList ListBoxItem:selected TextBlock.detail, #BatchList ListBoxItem:focus TextBlock.detail">
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 

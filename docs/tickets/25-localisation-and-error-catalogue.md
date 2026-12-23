@@ -11,6 +11,8 @@
 Every word in the app exists in English and Italian, and every error and notice has a plain message in both.
 
 ## Note from ticket 14b (2026-12-23)
+An exception inside the App itself (not in a Worker) is shown as `E_CRASH`, "the converter stopped unexpectedly", in the card and in a Batch: it hides the real cause (2026-12-23: a missing assembly of the App looked like a crashing converter). Give it a message of its own.
+
 A file of a Batch that is gone before its turn ends as `E_IO`, whose text speaks of writing the file. Give it a message of its own or a neutral one. The plural-free forms "Files: {0}", "Retry ({0})" are on purpose.
 
 ## Acceptance criteria

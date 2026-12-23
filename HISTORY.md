@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b: every file of a Batch failed in the published App
+- Manual test: two or more files ended as `E_CRASH`. `System.Threading.Tasks.Parallel` was in the folder but not in `Kalei.App.deps.json`: a manifest left by an earlier publish was reused. Clean builds (CI) were not affected.
+- `Directory.Build.targets` makes the manifest again at every trimmed publish (App and Worker); `PublishedDepsTests` failed on both before it.
+- A failed row writes the error code before the sentence; a row with the keyboard focus shows it whole.
+- Noted on ticket 25: an exception of the App shows as a crash of the converter.
+
 ## 2026-12-23 — Ticket 14b, PR 1: second pass on the review
 - A dropped Batch kept the drag look for the whole search for files: it goes at the drop.
 - The probe counted the start of the App in its first line and not the layout of the list in "loaded": a start line at the drag or at the choice, "loaded" written after layout.

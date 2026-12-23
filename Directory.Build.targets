@@ -1,0 +1,10 @@
+<Project>
+
+  <!-- The SDK regenerates the manifest of a trimmed publish (*.deps.json) only when the inputs of the project change, not when the trimmer
+       keeps a different set of assemblies. A manifest left by an earlier publish then lacks one that is in the folder, and the program cannot
+       load it (ticket 14b: every Batch failed). It is made again at every publish. PublishedDepsTests. -->
+  <Target Name="KaleiRegeneratePublishDeps" BeforeTargets="GeneratePublishDependencyFile" Condition="'$(PublishTrimmed)' == 'true'">
+    <Delete Files="$(IntermediateDepsFilePath)" />
+  </Target>
+
+</Project>
