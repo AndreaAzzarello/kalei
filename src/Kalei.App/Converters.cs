@@ -21,6 +21,17 @@ public static class Converters
         _ => "M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M12,8 V13 M12,16 V16.5",
     }));
 
+    /// <summary>The line icon of the status of a Batch row. The status is always written next to it.</summary>
+    public static readonly FuncValueConverter<BatchStatus, Geometry?> Status = new(status => Geometry.Parse(status switch
+    {
+        BatchStatus.Converting => "M5,12 H19 M13,6 L19,12 L13,18",
+        BatchStatus.Done => "M5,12.5 L10,17.5 L19,7",
+        BatchStatus.Failed => "M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M12,7.5 V13 M12,16.5 V17",
+        BatchStatus.Cancelled => "M6,6 L18,18 M18,6 L6,18",
+        BatchStatus.Skipped => "M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M8,12 H16",
+        _ => "M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M12,7.5 V12 L15,14",
+    }));
+
     private static WriteableBitmap? ToBitmap(PreviewImage? preview)
     {
         if (preview is null)

@@ -41,6 +41,12 @@ public sealed partial class MainViewModel
 
     public string BatchListA11y => text["batch.list.a11y"];
 
+    public string BatchClearLabel => text["batch.clear"];
+
+    public string ChooseFolderLabel => text["state.empty.folder"];
+
+    public string BatchPickerTitle => text["picker.folder.title"];
+
     /// <summary>A run has ended and nothing changed since.</summary>
     public bool IsFinished => IsBatch && IsIdle && _outcomes is not null;
 

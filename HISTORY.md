@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b, step 3: the Batch in the window
+- A virtualised list above the card's `ScrollViewer`, which holds the actions in a Batch: rows `Auto,*,Auto`, only the scroller moves (replacing the row definitions from code left it unmeasured).
+- To keep two rows of the list at 200% and at 480x440: target label beside the chips, "Show in folder" and "Use the source folder" as icon buttons, in a Batch only.
+- "Choose files" takes several, "Choose folder…" takes a folder. Closing during a run hides the window and ends it when the Core has stopped.
+- Tests: layout in en and it at three sizes, 10,000 rows (under 40 controls), automation names, edge, focus, arrows, closing; screenshots in both themes.
+
 ## 2026-12-23 — Ticket 14b, step 2: the Batch in the ViewModel
 - `MainViewModel.Batch.cs` and `BatchRow`: scan and run off the UI thread, progress queued and taken every 100 ms (only the changed rows), Cancel all, Retry (failed and cancelled, same target only), summary and edge.
 - A cancelled run with no failure has no edge; a run where every file was skipped keeps the Done edge and says "No file converted" (owner). "Retry (N)" is the label.

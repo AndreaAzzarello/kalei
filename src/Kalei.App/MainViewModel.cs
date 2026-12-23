@@ -107,6 +107,11 @@ public sealed partial class MainViewModel(IFileInspector inspector, Task<Startup
 
     public bool HasChosenFolder => _outputFolder is not null;
 
+    /// <summary>The way back to the source folder: a button with its words on the card, an icon in a Batch.</summary>
+    public bool CanResetOutput => HasChosenFolder && !IsBatch;
+
+    public bool CanResetBatchOutput => HasChosenFolder && IsBatch;
+
     /// <summary>What the Output row says: the name of the chosen folder, or "Next to the source file".</summary>
     public string OutputFolderLabel => _outputFolder is { } folder ? FolderName(folder) : text["output.source"];
 
@@ -157,6 +162,8 @@ public sealed partial class MainViewModel(IFileInspector inspector, Task<Startup
         OutputNote = null;
         Raise(nameof(OutputFolder));
         Raise(nameof(HasChosenFolder));
+        Raise(nameof(CanResetOutput));
+        Raise(nameof(CanResetBatchOutput));
         Raise(nameof(OutputFolderLabel));
         Raise(nameof(OutputFolderA11y));
     }
@@ -186,7 +193,7 @@ public sealed partial class MainViewModel(IFileInspector inspector, Task<Startup
         nameof(IsBusy), nameof(TargetsVisible), nameof(CanConvert), nameof(CanCancel), nameof(Edge), nameof(StatusText),
         nameof(PoliteAnnouncement), nameof(AssertiveAnnouncement), nameof(IsBatch), nameof(IsCard), nameof(IsFinished), nameof(HasFailures),
         nameof(HasSuccess), nameof(HasSummary), nameof(Summary), nameof(CanRetry), nameof(RetryBatchLabel), nameof(CanShowOutputs),
-        nameof(ConvertLabel), nameof(CancelLabel),
+        nameof(ConvertLabel), nameof(CancelLabel), nameof(CanResetOutput), nameof(CanResetBatchOutput),
     ];
 
     public bool IsEmpty => State == MainState.Empty;
