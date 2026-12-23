@@ -35,6 +35,9 @@ The window part is in: files and folders, list, status, Convert all, Cancel all,
 
 Decided by the owner: a drag that holds a folder is not looked at until the drop (no Donut); loose files kept only in the cloud (RecallOnDataAccess or Offline) are not read before the drop.
 
-Criterion 2 is measured on the reference VM with `--batch-marks <file>`: not yet done.
+Criterion 2, measured on the reference VM with `--batch-marks <file>` (2026-12-23): **met for folders, not met for loose files** (see the known limit below). Accepted by the owner for 1.0; the criterion stays unticked.
 
 "No format in common" cannot happen with the image manifest of today: it is proved with a made-up catalog (`BatchViewModelTests`).
+
+## Known limit: dragging many loose files (2026-12-23)
+Criterion 2 is not met for a drag of many loose files. Reference VM (Windows 10, 2 vCPU), worst stop of the UI thread: 3,000 files 112 ms, 10,000 files 1,095 ms. A folder of 10,000 files is within the limit (16 ms at the drop, 34 ms to load, 36 ms while converting). The time is spent inside Avalonia 12.1.6 (`TryGetFiles`): it asks Windows for each name by index (`DragQueryFile`, so the total grows with the square of the count) and checks each path on disk. Kalei's own code takes a few ms. Not fixed: Avalonia offers no other way to read the files, and Kalei adds no Windows-only reading code. Workaround: drag the folder. Follow-up: issue #91.

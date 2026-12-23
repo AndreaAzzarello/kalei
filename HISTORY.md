@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b: criterion 2 measured on the reference VM
+- Met for folders (10,000 files: at most 36 ms), not met for loose files: 112 ms at 3,000, 1,095 ms at 10,000, spent inside Avalonia's `TryGetFiles`. Accepted as a known limit for 1.0 (ticket 14b, issue #91). No code change.
+
 ## 2026-12-23 — Ticket 14b: a probe that cannot write ended the App
 - On the VM `--batch-marks C:\...` (a normal user cannot create a file there): the App ended at the first drag or folder choice. The same for `--startup-marks` and `--drag-marks`. A line that cannot be written is now lost, nothing else.
 
