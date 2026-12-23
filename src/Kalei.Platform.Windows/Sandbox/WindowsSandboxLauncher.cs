@@ -12,8 +12,9 @@ namespace Kalei.Platform.Windows.Sandbox;
 /// </summary>
 public sealed class WindowsSandboxLauncher : ISandboxLauncher
 {
-    // A handle is inheritable only while CreateProcess runs, and only one launch at a time makes handles inheritable.
-    private static readonly Lock s_inheritance = new();
+    // One start at a time, the profile included. A handle is inheritable only while CreateProcess runs, and CreateAppContainerProfile does not stand
+    // concurrent calls, even for a profile that exists: several Workers started together failed to start (measured, ticket 14a, ParallelStartTests).
+    private static readonly Lock s_oneStart = new();
 
     private readonly SandboxSetup _setup;
     private readonly string _workerPath;
@@ -37,6 +38,14 @@ public sealed class WindowsSandboxLauncher : ISandboxLauncher
     }
 
     public IWorkerProcess Start(WorkerStart start)
+    {
+        lock (s_oneStart)
+        {
+            return StartAlone(start);
+        }
+    }
+
+    private SandboxedWorker StartAlone(WorkerStart start)
     {
         if (_prepared.Value != SandboxSetupStatus.Ready)
         {
@@ -167,29 +176,26 @@ public sealed class WindowsSandboxLauncher : ISandboxLauncher
             ProcessInformation created;
             bool ok;
             int error;
-            lock (s_inheritance)
+            foreach (var handle in inherited)
+            {
+                if (!Native.SetHandleInformation(handle, Native.HandleFlagInherit, Native.HandleFlagInherit))
+                {
+                    throw new SandboxStartException(SandboxFailure.Handles, Marshal.GetLastWin32Error());
+                }
+            }
+
+            try
+            {
+                ok = Native.CreateProcess(_workerPath, command, 0, 0, true,
+                    Native.ExtendedStartupInfoPresent | Native.CreateSuspended | Native.CreateNoWindow | Native.CreateUnicodeEnvironment,
+                    environment, Path.GetDirectoryName(_workerPath)!, ref info, out created);
+                error = Marshal.GetLastWin32Error();
+            }
+            finally
             {
                 foreach (var handle in inherited)
                 {
-                    if (!Native.SetHandleInformation(handle, Native.HandleFlagInherit, Native.HandleFlagInherit))
-                    {
-                        throw new SandboxStartException(SandboxFailure.Handles, Marshal.GetLastWin32Error());
-                    }
-                }
-
-                try
-                {
-                    ok = Native.CreateProcess(_workerPath, command, 0, 0, true,
-                        Native.ExtendedStartupInfoPresent | Native.CreateSuspended | Native.CreateNoWindow | Native.CreateUnicodeEnvironment,
-                        environment, Path.GetDirectoryName(_workerPath)!, ref info, out created);
-                    error = Marshal.GetLastWin32Error();
-                }
-                finally
-                {
-                    foreach (var handle in inherited)
-                    {
-                        Native.SetHandleInformation(handle, Native.HandleFlagInherit, 0);
-                    }
+                    Native.SetHandleInformation(handle, Native.HandleFlagInherit, 0);
                 }
             }
 

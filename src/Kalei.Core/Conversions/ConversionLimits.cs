@@ -12,6 +12,20 @@ public sealed record ConversionLimits
 
     public const long HardMaxWorkerMemoryBytes = 4L * 1024 * 1024 * 1024;
 
+    public const int HardMaxBatchFiles = 100_000;
+
+    public const int HardMaxFolderDepth = 64;
+
+    /// <summary>Files per Batch, the skipped ones included (E_COUNT).</summary>
+    public int MaxBatchFiles { get; init; } = 10_000;
+
+    /// <summary>Folders below a dropped folder that are still walked (E_DEPTH).</summary>
+    public int MaxFolderDepth { get; init; } = 32;
+
+    /// <summary>Workers of a Batch at once: min(cores ÷ 2, 4, 4 GB ÷ Worker memory), at least one.</summary>
+    public int ParallelWorkers(int processors) =>
+        (int)Math.Max(1, Math.Min(Math.Min(processors / 2, 4), (4L << 30) / Math.Min(WorkerMemoryBytes, HardMaxWorkerMemoryBytes)));
+
     /// <summary>Source file size, images (E_SIZE).</summary>
     public long MaxImageBytes { get; init; } = 2L * 1024 * 1024 * 1024;
 

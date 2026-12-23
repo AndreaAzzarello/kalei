@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text.Json;
 using Kalei.Core.Platform;
@@ -11,6 +12,8 @@ using Kalei.SandboxCheck;
 //   proofs <profile>                       every sandbox proof, each with its control outside the sandbox (JSON on stdout)
 //   remove <profile> <folder>...           removes the profile and the folder access this tool made
 //   host   <worker exe> <profile> <folder> <wait|exit>   helper of the kill-on-close proof (see Host.cs)
+//   batch-files <folder> <count> <side>    PNG files for the Batch measure of ticket 14a
+//   batch  <worker folder> <profile> <files folder> <work folder>   converts them all to WebP and measures it (JSON on stdout)
 var json = new JsonSerializerOptions { WriteIndented = false };
 switch (args)
 {
@@ -36,7 +39,14 @@ switch (args)
     case ["host", var workerExe, var profile, var folder, var mode]:
         return await Host.RunAsync(workerExe, profile, folder, mode);
 
+    case ["batch-files", var folder, var count, var side]:
+        return BatchMeasure.MakeFiles(folder, int.Parse(count, CultureInfo.InvariantCulture), int.Parse(side, CultureInfo.InvariantCulture));
+
+    case ["batch", var workerFolder, var profile, var files, var work]:
+        Console.WriteLine(JsonSerializer.Serialize(await BatchMeasure.RunAsync(workerFolder, profile, files, work), new JsonSerializerOptions { WriteIndented = true }));
+        return 0;
+
     default:
-        await Console.Error.WriteLineAsync("usage: hello | proofs | remove | host (see Program.cs)");
+        await Console.Error.WriteLineAsync("usage: hello | proofs | remove | host | batch-files | batch (see Program.cs)");
         return 2;
 }

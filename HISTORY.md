@@ -2,6 +2,42 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14a, criterion 6 measured on the reference VM
+- 10,000 small PNGs with 1 Worker: all done, Core peak working set 79 MB (limit 500), Worker 28 MB, scan 0.6 s, no journal entry or temporary file left. Three 8000 x 8000: all done, Worker 388 MB.
+- Time per file about 160 to 170 ms, estimated from the progress lines: the VM stood still between files 500 and 1,000, so the report's run time is not a measure.
+
+## 2026-12-22 — Ticket 14a, advisor before the pull request
+- A dropped link that cannot be resolved for lack of access no longer stops the whole scan. Limits table: Parallel Workers "at least 1". Ticket 14a: the Preview measure with real photographs is deferred.
+
+## 2026-12-22 — Ticket 14a, review (ponytail)
+- One finding: a subfolder that would be skipped (hidden, link, too deep) and was also dropped by hand gave a "skipped" row and its files converted. Now it gets no row; test added (it failed before).
+
+## 2026-12-22 — Ticket 14a, documents
+- Ticket 14a: the rules decided, what is done and what is not (the 10,000-file run on the VM). Note in 14b: how to call the engine, the manual check of "Apply to all", Retry with only cancelled files.
+- Seen while testing (no App file changed; not compared with `main`): headless App tests sometimes fail with "a different thread owns it" (2 of 8 runs of the App tests alone, no App file changed), and `LoaderWhitelistTests` with a file still open (#79).
+
+## 2026-12-22 — Ticket 14a, step 4: measure tool for the reference VM
+- `Kalei.SandboxCheck batch-files` and `batch`: a Batch with the real sandbox and Worker, in a process of its own; JSON with time per file, peak working set of the Core process and of the Workers, journal entries and temporary files left.
+- Smoke run on the Windows 11 PC (16 CPUs, 2 Workers): 500 small PNGs to WebP, all done, 120.8 ms per file, Core peak 73 MB, Worker 31 MB; three 8000 x 8000: 1.4 s each, Worker 407 MB. The 10,000 run on the VM is still to do.
+
+## 2026-12-22 — Ticket 14a, step 3: the Conversions of a Batch
+- `BatchRunner.RunAsync`: in order, at most N at once, one outcome per row; a failure or an exception stays on its row; Cancel ends the running and waiting rows as cancelled; Retry is the same call with the earlier outcomes (failed and cancelled only). One `ClashRule` per run; `Remaining` counts the files not finished, the running ones included.
+- Chosen folder: the dropped tree is created just before each file, never through a link already there, never the chosen folder itself again (`E_IO`).
+- Parallel writes: Broker and journal share nothing but folders (guid names with `CreateNew`: `ConversionJournal.Begin`, `FileBroker.Open`; final name by a move that never replaces: `BrokeredConversion.Commit`). No change needed; `ParallelBrokerTests` shows it (4 at once, 25 rounds).
+
+## 2026-12-22 — Ticket 14a: Workers started at the same moment failed to start
+- Found by the first Batch test with the real sandbox: `E_SANDBOX` on some files. One launcher, 4 starts together: `CreateAppContainerProfile` answered 0x8000FFFF or 0x8007000A (even for a profile that exists) and `CreateProcess` failed with 2. It was there before; nothing started Conversions in parallel until now (the inspection starts up to 2).
+- Fix: `WindowsSandboxLauncher.Start` holds one static lock for the whole start, profile included (before, only the handle inheritance). Test `ParallelStartTests` (25 rounds of 4) failed every run before and passed 4 of 4 after. Not covered: two Kalei processes starting at once.
+
+## 2026-12-22 — Ticket 14a, step 2: the targets of a Batch
+- `BatchRunner.Offer`: `FormatRule` of the Donut library on the rows that can be converted; none of them: nothing offered, without calling the rule. Faces in the order of `TargetFormats.FaceOrder`.
+- `Kalei.Core` now references `Kalei.Donut` (the note of ticket 11 expected it; the library is pure .NET with no dependency). Named `BatchRunner`: the analyser refuses a type ending in "Queue".
+
+## 2026-12-22 — Ticket 14a, step 1: what a drop of files and folders becomes
+- `BatchScanner` (Core): files and folders to rows (path, subfolder under the dropped folder, Format, targets, one skip reason), headers only; above the Batch limit `E_COUNT` and no row (it stops at the first row over). Folder walk by hand with `AttributesToSkip = 0` and `IgnoreInaccessible = false`: the defaults would drop hidden and denied entries silently.
+- Dropped by hand is taken even if hidden, system or a link; inside a folder those are skipped, links are told from other reparse points by `LinkTarget` (cloud files not tried). A dropped junction is walked, inner ones are not. Same file twice counts once (paths compared without case).
+- Limits: files per Batch 10,000 (max 100,000), depth 32 (max 64, the dropped folder is 0), Workers min(cores / 2, 4, 4 GB / Worker memory), at least 1. Tests: `BatchScannerTests` (20), 10,000 and 10,001 with real files.
+
 ## 2026-12-22 — Ticket 15, journal recovery with an Output folder that is gone (owner question 3)
 - Checked: the recovery never crashed on a folder that is not there, but it deleted the entry (a `DirectoryNotFoundException` counted as "nothing to remove"), so a partial file on a stick pulled out, or on a share that could not be reached, stayed for good when the drive came back. Test `An_entry_whose_Output_folder_is_gone_is_kept_and_the_file_is_removed_when_the_folder_comes_back` failed before the fix (entry lost). Fix: `TryRecover` keeps the entry when the folder does not exist (`Directory.Exists`) and retries at the next start. Cost: an entry whose folder was removed for good stays in the journal folder (a few bytes, one `Directory.Exists` per start). Not measured: how long `Directory.Exists` takes on a share that does not answer (the recovery runs after the second frame, off the window's start, but the Conversions wait for it).
 
