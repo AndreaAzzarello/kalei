@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b, step 1: the Category of a Batch row
+- `BatchItem.Category` (from the header, "other" when not read): the window takes its accent from it.
+
 ## 2026-12-23 — Ticket 14a, criterion 6 measured on the reference VM
 - 10,000 small PNGs with 1 Worker: all done, Core peak working set 79 MB (limit 500), Worker 28 MB, scan 0.6 s, no journal entry or temporary file left. Three 8000 x 8000: all done, Worker 388 MB.
 - Time per file about 160 to 170 ms, estimated from the progress lines: the VM stood still between files 500 and 1,000, so the report's run time is not a measure.

@@ -53,7 +53,7 @@ public sealed class BatchScannerTests : IDisposable
         Assert.Null(scan.Error);
         Assert.Equal("photos", Item(scan, "a.png").Subfolder);
         Assert.Equal(Path.Combine("photos", "2026", "may"), Item(scan, "b.png").Subfolder);
-        Assert.All(scan.Items, i => Assert.Equal(("png", (SkipReason?)null), (i.Format, i.Skip)));
+        Assert.All(scan.Items, i => Assert.Equal(("png", "image", (SkipReason?)null), (i.Format, i.Category, i.Skip)));
         Assert.Equal(["webp"], Item(scan, "a.png").Targets);
     }
 
