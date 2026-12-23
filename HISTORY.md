@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b, step 2: the Batch in the ViewModel
+- `MainViewModel.Batch.cs` and `BatchRow`: scan and run off the UI thread, progress queued and taken every 100 ms (only the changed rows), Cancel all, Retry (failed and cancelled, same target only), summary and edge.
+- A cancelled run with no failure has no edge; a run where every file was skipped keeps the Done edge and says "No file converted" (owner). "Retry (N)" is the label.
+- `StopAsync` cancels and waits for the Core: tried with the real sandbox, no temporary file, journal entry or Worker left.
+- "No format in common" cannot happen with the shipped image manifest: proved with a made-up catalog.
+
 ## 2026-12-23 — Ticket 14b, step 1: the Category of a Batch row
 - `BatchItem.Category` (from the header, "other" when not read): the window takes its accent from it.
 

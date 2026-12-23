@@ -154,4 +154,33 @@ public sealed class BatchSandboxTests(SandboxFixture sandbox) : IDisposable
         Assert.Equal(6, again.Started.Count);
         Assert.Equal(8, Directory.GetFiles(_root.Path, "*.webp", SearchOption.AllDirectories).Length);
     }
+
+    /// <summary>Ticket 14b: the window closes while Workers hang. <c>StopAsync</c> returns only when nothing is left behind.</summary>
+    [Fact]
+    public async Task Closing_the_window_during_a_Batch_leaves_no_temporary_file_journal_entry_or_Worker()
+    {
+        Directory.CreateDirectory(JournalFolder);
+        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var launcher = new ScriptedLauncher(sandbox, n =>
+        {
+            if (n == 2)
+            {
+                running.TrySetResult();
+            }
+
+            return "hang";
+        });
+        var converter = new ConversionRunner(launcher, FakeWorker.FakeCatalog.Create(), new BuiltinWorkerTests.NoLog(), new ConversionJournal(JournalFolder), new ConversionLimits());
+        var model = new Kalei.App.MainViewModel(null!, Task.FromResult(new Kalei.App.StartupResult(FakeWorker.FakeCatalog.Create(), true, 0)), new Kalei.App.Localizer("en"), converter);
+        await model.LoadBatchAsync([Photos("one")]);
+        var run = model.ConvertAsync();
+        await running.Task.WaitAsync(Watchdog, TestContext.Current.CancellationToken);
+
+        await model.StopAsync().WaitAsync(Watchdog, TestContext.Current.CancellationToken);
+
+        Assert.False(model.IsWorking);
+        await AssertNothingLeftBehind(launcher);
+        Assert.Empty(Directory.GetFiles(_root.Path, "*.webp", SearchOption.AllDirectories));
+        await run.WaitAsync(Watchdog, TestContext.Current.CancellationToken);
+    }
 }

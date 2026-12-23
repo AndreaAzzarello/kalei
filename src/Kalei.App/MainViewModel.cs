@@ -55,7 +55,7 @@ public interface IClashPrompt
 /// </summary>
 /// <param name="limits">The same instance the converter was built with, so a limit shown is the limit enforced.</param>
 /// <param name="clock">Only for the progress throttle; tests pass their own.</param>
-public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> ready, Localizer text, IFileConverter? converter = null,
+public sealed partial class MainViewModel(IFileInspector inspector, Task<StartupResult> ready, Localizer text, IFileConverter? converter = null,
     IShellReveal? reveal = null, ConversionLimits? limits = null, TimeProvider? clock = null) : ViewModelBase, IDisposable
 {
     /// <summary>A burst of drops waits this long without a newer drop before the last file is read (ticket 13).</summary>
@@ -67,6 +67,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     private readonly ConversionLimits _limits = limits ?? new ConversionLimits();
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private CancellationTokenSource? _run;
+    private Task? _running; // the Conversion or the Batch in progress: what closing the window waits for
     private string? _path;
     private SourceStamp? _stamp;
     private long _length;
@@ -183,7 +184,9 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     [
         nameof(IsEmpty), nameof(HasFile), nameof(IsIdle), nameof(IsConverting), nameof(IsCancelling), nameof(IsDone), nameof(IsError),
         nameof(IsBusy), nameof(TargetsVisible), nameof(CanConvert), nameof(CanCancel), nameof(Edge), nameof(StatusText),
-        nameof(PoliteAnnouncement), nameof(AssertiveAnnouncement),
+        nameof(PoliteAnnouncement), nameof(AssertiveAnnouncement), nameof(IsBatch), nameof(IsCard), nameof(IsFinished), nameof(HasFailures),
+        nameof(HasSuccess), nameof(HasSummary), nameof(Summary), nameof(CanRetry), nameof(RetryBatchLabel), nameof(CanShowOutputs),
+        nameof(ConvertLabel), nameof(CancelLabel),
     ];
 
     public bool IsEmpty => State == MainState.Empty;
@@ -210,7 +213,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
 
     public bool CanCancel => State == MainState.Converting;
 
-    public EdgeSignal Edge => State switch { MainState.Done => EdgeSignal.Done, MainState.Error => EdgeSignal.Error, _ => EdgeSignal.None };
+    public EdgeSignal Edge => IsBatch ? BatchEdge : State switch { MainState.Done => EdgeSignal.Done, MainState.Error => EdgeSignal.Error, _ => EdgeSignal.None };
 
     /// <summary>A plain sentence in the Drop zone: why the file was sent back (it changed or moved).</summary>
     public string? DropMessage { get => _dropMessage; private set => Set(ref _dropMessage, value); }
@@ -223,6 +226,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
 
     public string StatusText => State switch
     {
+        MainState.Converting when IsBatch => text.Format("batch.progress", _runFinished, _runTotal),
         MainState.Converting => text["status.converting"],
         MainState.Cancelling => text["status.cancelling"],
         MainState.Done => text["status.done"],
@@ -233,20 +237,24 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     /// <summary>Said by a screen reader (polite): the progress states and Done with the name and size. Empty otherwise.</summary>
     public string PoliteAnnouncement => State switch
     {
+        MainState.Converting when IsBatch => text["status.converting"], // not the count: it would be read at every file
         MainState.Converting or MainState.Cancelling => StatusText,
+        _ when HasFailures => "",
+        _ when IsFinished => Summary,
+        MainState.FileDropped or MainState.TargetChosen when IsBatch => Message ?? BatchCount,
         MainState.Done => $"{StatusText}. {DoneName}. {DoneSize}",
         _ => "",
     };
 
     /// <summary>Said at once (assertive): the error and its code.</summary>
-    public string AssertiveAnnouncement => State == MainState.Error ? $"{StatusText}. {ErrorMessage} {ErrorCodeText}" : "";
+    public string AssertiveAnnouncement => State == MainState.Error ? $"{StatusText}. {ErrorMessage} {ErrorCodeText}" : HasFailures ? Summary : "";
 
     public string DoneName { get => _doneName; private set { Set(ref _doneName, value); Raise(nameof(PoliteAnnouncement)); } }
 
     public string DoneSize { get => _doneSize; private set { Set(ref _doneSize, value); Raise(nameof(PoliteAnnouncement)); } }
 
     /// <summary>The plain-language message of the error, from its code alone (never from the Worker, never a path).</summary>
-    public string ErrorMessage => _error is { } code ? ErrorText(code) : "";
+    public string ErrorMessage => _error is { } code ? ErrorText(code, SelectedTarget?.Label ?? "", _length) : "";
 
     /// <summary>The short code of the catalogue, for example <c>E_CORRUPT</c>, with its label.</summary>
     public string ErrorCodeText => _error is { } code ? text.Format("error.code", WireName(code)) : "";
@@ -292,7 +300,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
 
     public string TargetLabel => text["target.label"];
 
-    public string ConvertLabel => text["action.convert"];
+    public string ConvertLabel => text[IsBatch ? "batch.convert" : "action.convert"];
 
     public string DropTitle => text["state.empty.title"];
 
@@ -312,7 +320,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
 
     public string SettingsLabel => text["settings.open"];
 
-    public string CancelLabel => text["action.cancel"];
+    public string CancelLabel => text[IsBatch ? "batch.cancel" : "action.cancel"];
 
     public string ShowInFolderLabel => text["action.showinfolder"];
 
@@ -383,6 +391,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
             _stamp = stamp;
             _length = info.Length;
             DropMessage = null;
+            LeaveBatch();
             Show(info, start);
         }
         finally
@@ -420,6 +429,12 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     /// <summary>Starts the Conversion of the file with the chosen format (also Retry). Returns when it has ended.</summary>
     public async Task ConvertAsync()
     {
+        if (IsBatch)
+        {
+            await ConvertBatchAsync(previous: null).ConfigureAwait(true);
+            return;
+        }
+
         if (converter is null || _path is not { } path || SelectedTarget is not { } target || !_ready
             || State is not (MainState.TargetChosen or MainState.Error))
         {
@@ -471,7 +486,9 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
                     return reply;
                 })
                 : null;
-            result = await converter.ConvertAsync(path, _outputFolder ?? Path.GetDirectoryName(path) ?? "", target.Format, new UiProgress(this), run.Token, rule).ConfigureAwait(true);
+            var converting = converter.ConvertAsync(path, _outputFolder ?? Path.GetDirectoryName(path) ?? "", target.Format, new UiProgress(this), run.Token, rule);
+            _running = converting;
+            result = await converting.ConfigureAwait(true);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -519,14 +536,33 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         }
     }
 
-    /// <summary>Show in folder: only the path the Conversion returned goes to the shell.</summary>
-    public void ShowInFolder()
+    /// <summary>Show in folder: only a path a Conversion returned goes to the shell. In a Batch, the one of the chosen row, or else the first.</summary>
+    public void ShowInFolder(BatchRow? chosen = null)
     {
-        if (State == MainState.Done && _outputPath is { } path)
+        var path = IsBatch
+            ? IsFinished ? chosen?.OutputPath ?? Rows.FirstOrDefault(r => r.OutputPath is not null)?.OutputPath : null
+            : State == MainState.Done ? _outputPath : null;
+        if (path is not null)
         {
             reveal?.Reveal(path);
         }
     }
+
+    /// <summary>
+    /// The window is closing: stops the search for files and the Conversions, and waits until the Core has ended its Workers and removed what was
+    /// half written. The limit only keeps a Core that never answers from holding a hidden process; the journal then cleans up at the next start.
+    /// </summary>
+    public async Task StopAsync()
+    {
+        Stop();
+        _run?.Cancel();
+        if (_running is { IsCompleted: false } running)
+        {
+            await Task.WhenAny(running, Task.Delay(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
+        }
+    }
+
+    public bool IsWorking => _running is { IsCompleted: false };
 
     private MainState TargetChosenOrDropped() => SelectedTarget is null ? MainState.FileDropped : MainState.TargetChosen;
 
@@ -599,7 +635,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
         }
     }
 
-    private string ErrorText(ErrorCode code)
+    private string ErrorText(ErrorCode code, string target, long length)
     {
         var shown = Math.Min(_limits.MaxImageBytes, ConversionLimits.HardMaxImageBytes);
         var limit = code switch
@@ -607,10 +643,10 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
             ErrorCode.Size => text.Size(shown),
             ErrorCode.Pixels => (Math.Min(_limits.MaxPixels, ConversionLimits.HardMaxPixels) / 1_000_000).ToString(text.Culture),
             ErrorCode.Mem => text.Size(Math.Min(_limits.WorkerMemoryBytes, ConversionLimits.HardMaxWorkerMemoryBytes)),
-            ErrorCode.Time => Math.Ceiling(_limits.TimeoutFor(_length).TotalMinutes).ToString(text.Culture),
+            ErrorCode.Time => Math.Ceiling(_limits.TimeoutFor(length).TotalMinutes).ToString(text.Culture),
             _ => "",
         };
-        return text.Format("error." + WireName(code), limit, SelectedTarget?.Label ?? "");
+        return text.Format("error." + WireName(code), limit, target);
     }
 
     /// <summary>The name of a code in the catalogue. Written out: reading the attribute names would not survive trimming.</summary>
@@ -638,6 +674,7 @@ public sealed class MainViewModel(IFileInspector inspector, Task<StartupResult> 
     private void Reset()
     {
         Stop();
+        LeaveBatch();
         _path = null;
         _stamp = null;
         _length = 0;
