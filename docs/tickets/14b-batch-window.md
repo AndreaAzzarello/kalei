@@ -29,3 +29,12 @@ Criterion 2 of ticket [15](15-name-clash-and-output-folder.md) ("Apply to all co
 - Retry must be available also with no failed file and only cancelled ones: the label has to fit both, propose it in the plan of this ticket.
 - The window has its own check of the file after the question (`MainViewModel`, stamp); a Batch has none beyond the Core's. Decide whether it needs one.
 - A Batch (2 Workers) can run beside the inspections (2 Workers): decide whether that sum is fine.
+
+## Progress: PR 1 (2026-12-23)
+The window part is in: files and folders, list, status, Convert all, Cancel all, Retry, edge. Still to do in PR 2: the Donut for a drag of loose files (criterion 4, Donut part).
+
+Decided by the owner: a drag that holds a folder is not looked at until the drop (no Donut); loose files kept only in the cloud (RecallOnDataAccess or Offline) are not read before the drop.
+
+Criterion 2 is measured on the reference VM with `--batch-marks <file>`: not yet done.
+
+"No format in common" cannot happen with the image manifest of today: it is proved with a made-up catalog (`BatchViewModelTests`).

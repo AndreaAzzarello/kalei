@@ -56,6 +56,9 @@ public sealed partial class MainWindow : Window
                 case nameof(MainViewModel.Category):
                     _ = ApplyAccentAsync();
                     break;
+                case nameof(MainViewModel.Rows) when viewModel.Rows.Count > 0:
+                    Probe?.Write("loaded", viewModel.Rows.Count);
+                    break;
                 case nameof(MainViewModel.IsBatch):
                     // The free room goes to the list in a Batch, to the card and its actions otherwise.
                     Grid.SetRow(Scroller, viewModel.IsBatch ? 2 : 1);
@@ -106,6 +109,9 @@ public sealed partial class MainWindow : Window
 
     private MainViewModel? Model => DataContext as MainViewModel;
 
+    /// <summary>Only with <c>--batch-marks</c>.</summary>
+    internal GapProbe? Probe { get; set; }
+
     private void FitToScreen()
     {
         if (Screens.ScreenFromWindow(this) is not { } screen)
@@ -140,6 +146,11 @@ public sealed partial class MainWindow : Window
         }
 
         ClearRefusal();
+        if (Model is { IsFinished: true } finished)
+        {
+            Probe?.Write("converted", finished.Rows.Count);
+        }
+
         if (state is not (MainState.Converting or MainState.Cancelling))
         {
             _ringArmed = false; // the ring belongs to one Conversion started from the Donut
@@ -274,6 +285,11 @@ public sealed partial class MainWindow : Window
         if (e.Cancel || Model is not { } model)
         {
             return;
+        }
+
+        if (!_stopped)
+        {
+            Probe?.Write("closing", model.Rows.Count);
         }
 
         if (model.IsWorking && !_stopped && e.CloseReason != WindowCloseReason.OSShutdown)

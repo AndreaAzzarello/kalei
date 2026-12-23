@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b, step 5: the probe of the UI thread, documents
+- `--batch-marks <file>`: longest gap of the UI thread per step (dropped, loaded, converted, closing), numbers only. The 100 ms of criterion 2 are still to be measured on the reference VM.
+- app-flow (states 1, 9, D6, edge), design brief (Batch layout), notes in tickets 14b and 25.
+
 ## 2026-12-23 — Ticket 14b, step 4: files and folders are dropped
 - `DropCheck`: several items or a folder are a Batch; the refusals "one file at a time" and "no folders" are gone, a shortcut alone is still refused. A Batch in the air is not looked at and has no Donut (PR 2).
 - Tests of 12b that expected the refusals rewritten; "Choose files" and the Drop zone's screen-reader name speak of files and folders.

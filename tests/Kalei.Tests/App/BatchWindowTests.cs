@@ -163,6 +163,25 @@ public sealed class BatchWindowTests : IDisposable
         Assert.False(model.IsWorking);
     });
 
+    [Fact]
+    public Task The_probe_writes_the_worst_gap_of_each_step_and_no_name() => HeadlessApp.RunAsync(() =>
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var file = _root.Combine("marks.jsonl");
+        var probe = new GapProbe(file, clock);
+        clock.Advance(TimeSpan.FromMilliseconds(16));
+        probe.Tick();
+        clock.Advance(TimeSpan.FromMilliseconds(240)); // blocked, and not yet ticked again
+        probe.Write("loaded", 3);
+        clock.Advance(TimeSpan.FromMilliseconds(16));
+        probe.Write("closing", 3);
+
+        Assert.Equal(["{\"step\":\"loaded\",\"rows\":3,\"maxGapMs\":240}", "{\"step\":\"closing\",\"rows\":3,\"maxGapMs\":16}"], File.ReadAllLines(file));
+        Assert.Equal("f", StartupMarks.BatchFileFrom(["--ask-on-conflict", "--batch-marks", "f"]));
+        Assert.Null(StartupMarks.BatchFileFrom(["--batch-marks"]));
+        return Task.CompletedTask;
+    });
+
     /// <summary>Screenshots for the owner, only when <c>KALEI_SHOTS</c> names a folder.</summary>
     [Fact]
     public Task Batch_shots() => HeadlessApp.RunAsync(async () =>

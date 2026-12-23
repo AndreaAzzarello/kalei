@@ -94,6 +94,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        Probe?.Write("dropped", 0); // what reading the names of a large drag cost
         var drag = _drag;
         string? chosen = null;
         if (drag?.Face is { } face && _donut is { } donut)
