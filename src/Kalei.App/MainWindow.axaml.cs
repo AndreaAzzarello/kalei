@@ -57,7 +57,8 @@ public sealed partial class MainWindow : Window
                     _ = ApplyAccentAsync();
                     break;
                 case nameof(MainViewModel.Rows) when viewModel.Rows.Count > 0:
-                    Probe?.Write("loaded", viewModel.Rows.Count);
+                    // After layout and render: what the list cost counts in this line.
+                    Dispatcher.UIThread.Post(() => Probe?.Write("loaded", viewModel.Rows.Count), DispatcherPriority.Background);
                     break;
                 case nameof(MainViewModel.IsBatch):
                     // The free room goes to the list in a Batch, to the card and its actions otherwise.
@@ -242,6 +243,7 @@ public sealed partial class MainWindow : Window
         }
         else if (paths.Count > 1)
         {
+            Probe?.Write("chosen", 0);
             await model.LoadBatchAsync(paths);
         }
     }
@@ -261,6 +263,7 @@ public sealed partial class MainWindow : Window
 
         if (folders[0].TryGetLocalPath() is { Length: > 0 } path)
         {
+            Probe?.Write("chosen", 0);
             await model.LoadBatchAsync([path]);
         }
         else

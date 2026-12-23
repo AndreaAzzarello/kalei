@@ -110,13 +110,18 @@ public sealed class WindowLayoutTests
             File.Copy(Samples.Path("png/valid.png"), root.Combine(name));
         }
 
-        var converter = new BatchViewModelTests.Converter((path, _) => Task.FromResult(Path.GetFileName(path) switch
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var converter = new BatchViewModelTests.Converter(async (path, _) =>
         {
-            "a.png" => new Kalei.Core.Conversions.ConversionResult { Error = Kalei.Core.Ipc.ErrorCode.Io },
-            "b.png" => new Kalei.Core.Conversions.ConversionResult { Error = Kalei.Core.Ipc.ErrorCode.Cancelled },
-            "c.png" => new Kalei.Core.Conversions.ConversionResult { Skipped = true },
-            _ => new Kalei.Core.Conversions.ConversionResult { OutputPath = path + ".webp" },
-        }));
+            await gate.Task;
+            return Path.GetFileName(path) switch
+            {
+                "a.png" => new Kalei.Core.Conversions.ConversionResult { Error = Kalei.Core.Ipc.ErrorCode.Io },
+                "b.png" => new Kalei.Core.Conversions.ConversionResult { Error = Kalei.Core.Ipc.ErrorCode.Cancelled },
+                "c.png" => new Kalei.Core.Conversions.ConversionResult { Skipped = true },
+                _ => new Kalei.Core.Conversions.ConversionResult { OutputPath = path + ".webp" },
+            };
+        });
         var (window, model) = await WindowFixture.OpenAsync(width, height, language, null, converter: converter);
 
         void Check(string state)
@@ -135,7 +140,11 @@ public sealed class WindowLayoutTests
 
         // The worst foot: a chosen folder (one more button) and every action of a finished run.
         model.ChooseOutputFolder(root.Path);
-        await model.ConvertAsync();
+        var run = model.ConvertAsync();
+        Assert.True(model.IsConverting);
+        Check("converting");
+        gate.SetResult();
+        await run;
         Assert.True(model.CanRetry && model.CanShowOutputs);
         Check("finished");
         window.Close();

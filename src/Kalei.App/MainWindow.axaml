@@ -85,6 +85,9 @@
       <Setter Property="StrokeLineCap" Value="Round" />
       <Setter Property="Stretch" Value="Uniform" />
     </Style>
+    <Style Selector="Path.glyph.failed">
+      <Setter Property="Stroke" Value="{DynamicResource ErrorBrush}" />
+    </Style>
   </Window.Styles>
 
   <Panel x:Name="Root">
@@ -134,7 +137,7 @@
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="app:BatchRow">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" ToolTip.Tip="{Binding AccessibleName}">
-                <Path Classes="glyph" Width="16" Height="16" VerticalAlignment="Center" Data="{Binding Status, Converter={x:Static app:Converters.Status}}" />
+                <Path Classes="glyph" Classes.failed="{Binding IsFailed}" Width="16" Height="16" VerticalAlignment="Center" Data="{Binding Status, Converter={x:Static app:Converters.Status}}" />
                 <StackPanel Grid.Column="1">
                   <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Classes="detail" Text="{Binding Text}" FontSize="12" Foreground="{DynamicResource MutedBrush}" />

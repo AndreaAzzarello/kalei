@@ -131,6 +131,8 @@ public sealed class BatchWindowTests : IDisposable
         Assert.Equal(1, list.SelectedIndex);
         var reason = list.ContainerFromIndex(1)!.GetVisualDescendants().OfType<TextBlock>().Last();
         Assert.Equal(TextWrapping.Wrap, reason.TextWrapping);
+        var icon = list.ContainerFromIndex(1)!.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().First();
+        Assert.Equal(Brush("ErrorBrush"), ((ISolidColorBrush)icon.Stroke!).Color);
         window.Close();
     });
 
@@ -162,6 +164,67 @@ public sealed class BatchWindowTests : IDisposable
         await run.WaitAsync(Watchdog, TestContext.Current.CancellationToken);
         Assert.False(model.IsWorking);
     });
+
+    [Fact]
+    public Task Closing_while_the_files_are_looked_for_ends_the_search_and_adds_no_row() => HeadlessApp.RunAsync(async () =>
+    {
+        _ = Pictures(2_000);
+        var (window, model) = await WindowFixture.OpenAsync(560, 640, "en", null);
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+
+        var loading = model.LoadBatchAsync([_root.Path]); // the search is on a pool thread: it cannot come back before the window is closed
+        window.Close();
+        Assert.True(closed);
+
+        await loading.WaitAsync(Watchdog, TestContext.Current.CancellationToken);
+        Assert.Empty(model.Rows);
+    });
+
+    [Fact]
+    public Task Closing_while_a_name_clash_is_asked_closes_the_question_and_the_window() => HeadlessApp.RunAsync(async () =>
+    {
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (window, model) = await WindowFixture.OpenAsync(560, 640, "en", null, converter: new Asking(asked));
+        model.AskOnClash = true;
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        window.Closed += (_, _) => closed.TrySetResult();
+        await model.LoadBatchAsync(Pictures(2));
+        var run = model.ConvertAsync();
+        await asked.Task.WaitAsync(Watchdog, TestContext.Current.CancellationToken);
+        for (var i = 0; i < 100 && window.OwnedWindows.Count == 0; i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Single(window.OwnedWindows);
+
+        window.Close();
+
+        // Under the 10 seconds after which the window would give up on the Core: the question was cancelled, not waited out.
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken);
+        await run.WaitAsync(Watchdog, TestContext.Current.CancellationToken);
+        Assert.False(model.IsWorking);
+    });
+
+    private sealed class Asking(TaskCompletionSource asked) : IFileConverter
+    {
+        public async Task<ConversionResult> ConvertAsync(string sourcePath, string outputFolder, string targetFormat, IProgress<ProgressMessage>? progress,
+            CancellationToken cancellationToken, ClashRule? clash = null)
+        {
+            asked.TrySetResult();
+            try
+            {
+                await clash!.DecideAsync("taken.webp", outputFolder, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return new ConversionResult { Error = ErrorCode.Cancelled };
+            }
+
+            return new ConversionResult { Skipped = true };
+        }
+    }
 
     [Fact]
     public Task The_probe_writes_the_worst_gap_of_each_step_and_no_name() => HeadlessApp.RunAsync(() =>
@@ -204,7 +267,8 @@ public sealed class BatchWindowTests : IDisposable
         {
             foreach (var (language, width, height) in ((string, double, double)[])[("en", 560, 640), ("it", 480, 440)])
             {
-                var (window, model) = await WindowFixture.OpenAsync(width, height, language, null, dark, converter: FailsOn("city.png"));
+                var shots = FailsOn("city.png");
+                var (window, model) = await WindowFixture.OpenAsync(width, height, language, null, dark, converter: shots);
                 var prefix = Path.Combine(folder, $"14b-{(dark ? "dark" : "light")}-{language}-{width}x{height}");
 
                 void Save(string state)
@@ -219,7 +283,18 @@ public sealed class BatchWindowTests : IDisposable
                 await model.LoadBatchAsync([source]);
                 await Task.Delay(400); // the accent fades
                 Save("loaded");
-                await model.ConvertAsync();
+                var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var answer = shots.Run!;
+                shots.Run = async (path, token) =>
+                {
+                    await gate.Task;
+                    return await answer(path, token);
+                };
+                var run = model.ConvertAsync();
+                await Task.Delay(400);
+                Save("converting");
+                gate.SetResult();
+                await run;
                 Save("finished");
                 window.Close();
             }

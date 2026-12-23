@@ -94,7 +94,6 @@ public sealed partial class MainWindow
             return;
         }
 
-        Probe?.Write("dropped", 0); // what reading the names of a large drag cost
         var drag = _drag;
         string? chosen = null;
         if (drag?.Face is { } face && _donut is { } donut)
@@ -119,16 +118,13 @@ public sealed partial class MainWindow
             return;
         }
 
+        Probe?.Write("dropped", 0); // what reading the names of a large drag cost
         var at = e.GetPosition(Root);
         var id = ++_dropIds;
         if (check.Path is not { } path)
         {
+            SetLookBack(); // now: the search for the files may be long, and the drag is over
             await model.LoadBatchAsync(check.Batch!);
-            if (_drag is null)
-            {
-                SetLookBack();
-            }
-
             return;
         }
 
@@ -163,6 +159,7 @@ public sealed partial class MainWindow
         }
 
         ClearRefusal();
+        Probe?.Write("enter", 0); // the start line: what follows counts from the drag, not from the start of the App
         var check = model.IsBusy ? new DropCheck(null, "drop.refused.busy") : DropCheck.Of(e.DataTransfer);
         var drag = _drag = new Drag(check);
         if (!check.Accepted || !CanCopy(e))

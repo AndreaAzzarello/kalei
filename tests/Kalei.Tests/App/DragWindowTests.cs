@@ -530,6 +530,7 @@ public sealed class DragWindowTests
         Assert.Equal(Accent(), Edge(window));
 
         Send(window, RawDragEventType.Drop, Centre, data);
+        Assert.Equal(Colors.Transparent, Edge(window)); // the drag look goes at once, not when the files have been found
         await StateAsync(model, s => s == MainState.TargetChosen);
 
         Assert.True(model.IsBatch);

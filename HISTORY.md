@@ -2,8 +2,14 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b, PR 1: second pass on the review
+- A dropped Batch kept the drag look for the whole search for files: it goes at the drop.
+- The probe counted the start of the App in its first line and not the layout of the list in "loaded": a start line at the drag or at the choice, "loaded" written after layout.
+- A failed row's icon is in the error colour.
+- Added tests: layout while converting, closing during the search and during the name clash question. Screenshots redone, with the converting state.
+
 ## 2026-12-23 — Ticket 14b, PR 1: review (ponytail) and checks
-- Three unused members removed (`IsFailed`, `HasSummary`, `ToString` of the row). Nothing else found.
+- Unused members removed (`HasSummary`, `ToString` of the row, and `IsFailed`, brought back below for the icon colour). First pass too shallow: see the entry above.
 - Release build with warnings as errors, format check, 1242 tests, both publishes with warnings as errors.
 
 ## 2026-12-23 — Ticket 14b, step 5: the probe of the UI thread, documents
