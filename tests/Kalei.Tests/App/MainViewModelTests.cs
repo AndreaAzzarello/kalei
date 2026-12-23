@@ -233,10 +233,10 @@ public sealed class MainViewModelTests
     }
 
     [Theory]
-    [InlineData("en", "drop.refused.many", "Drop one file at a time.")]
-    [InlineData("it", "drop.refused.many", "Trascina un file alla volta.")]
+    [InlineData("en", "drop.refused.shortcut", "This is a shortcut. Drop the file itself.")]
+    [InlineData("it", "drop.refused.shortcut", "Questo è un collegamento. Trascina il file vero.")]
     [InlineData("en", "drop.refused.busy", "Wait for the conversion to finish.")]
-    [InlineData("it", "drop.refused.folder", "Le cartelle non si possono ancora trascinare. Trascina un file.")]
+    [InlineData("it", "drop.refused.busy", "Aspetta che la conversione finisca.")]
     public async Task A_refusal_says_why_and_leaves_the_state_and_the_card_alone(string language, string key, string expected)
     {
         var vm = Make(Png(), language);
@@ -258,7 +258,7 @@ public sealed class MainViewModelTests
     public async Task A_refusal_is_taken_away_by_the_next_file()
     {
         var vm = Make(Png());
-        vm.Refuse("drop.refused.many");
+        vm.Refuse("drop.refused.shortcut");
         await vm.LoadAsync("C:\\x\\photo.png");
         Assert.Null(vm.DropMessage);
     }

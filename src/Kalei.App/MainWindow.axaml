@@ -248,7 +248,7 @@
 
         <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding IsIdle}">
           <Button x:Name="RetryBatchButton" Classes="secondary" Content="{Binding RetryBatchLabel}" IsVisible="{Binding CanRetry}" Click="OnRetryBatchClick" />
-          <Button x:Name="ConvertButton" Classes="primary" Content="{Binding ConvertLabel}" IsEnabled="{Binding CanConvert}" Click="OnConvertClick" />
+          <Button x:Name="ConvertButton" Classes="primary" Content="{Binding ConvertLabel}" IsVisible="{Binding IsIdle}" IsEnabled="{Binding CanConvert}" Click="OnConvertClick" />
         </WrapPanel>
 
         <!-- Converting and Cancelling: the bar in the accent (8 px, no shimmer) and Cancel. -->

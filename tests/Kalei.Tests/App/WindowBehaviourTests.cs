@@ -92,7 +92,7 @@ public sealed class WindowBehaviourTests
     {
         var (window, model) = await WindowFixture.OpenAsync(560, 640, "en", WindowFixture.Plain());
         // The list itself is not a tab stop (its items are): a keyboard user arrives on the chosen item and the arrow keys move from there.
-        var chosen = window.GetVisualDescendants().OfType<ListBox>().First().GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsSelected);
+        var chosen = window.GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "TargetList").GetVisualDescendants().OfType<ListBoxItem>().First(i => i.IsSelected);
         chosen.Focus();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 

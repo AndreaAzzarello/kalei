@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b, step 4: files and folders are dropped
+- `DropCheck`: several items or a folder are a Batch; the refusals "one file at a time" and "no folders" are gone, a shortcut alone is still refused. A Batch in the air is not looked at and has no Donut (PR 2).
+- Tests of 12b that expected the refusals rewritten; "Choose files" and the Drop zone's screen-reader name speak of files and folders.
+
 ## 2026-12-23 — Ticket 14b, step 3: the Batch in the window
 - A virtualised list above the card's `ScrollViewer`, which holds the actions in a Batch: rows `Auto,*,Auto`, only the scroller moves (replacing the row definitions from code left it unmeasured).
 - To keep two rows of the list at 200% and at 480x440: target label beside the chips, "Show in folder" and "Use the source folder" as icon buttons, in a Batch only.

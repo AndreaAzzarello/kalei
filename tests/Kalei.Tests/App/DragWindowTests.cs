@@ -494,30 +494,48 @@ public sealed class DragWindowTests
     // ---- what is not taken ----
 
     [Fact]
-    public Task Several_files_and_a_folder_show_the_reason_open_no_Donut_and_say_it_again_in_the_window_at_the_end() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, converter) =>
+    public Task A_shortcut_shows_the_reason_opens_no_Donut_and_says_it_again_in_the_window_at_the_end() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, converter) =>
     {
-        var one = await FakeStorage.FileAsync(window, Png());
-        var two = await FakeStorage.FileAsync(window, Png("b.png"));
-        var many = FakeStorage.Drag(one, two);
-        Send(window, RawDragEventType.DragEnter, Centre, many);
+        var shortcut = await OneFileAsync(window, Png("a.lnk"));
+        Send(window, RawDragEventType.DragEnter, Centre, shortcut);
         Assert.Null(Donut(window));
         Assert.True(OverlayShown(window));
-        Assert.Equal("Drop one file at a time.", Named<TextBlock>(window, "DragNoteText").Text);
+        Assert.Equal("This is a shortcut. Drop the file itself.", Named<TextBlock>(window, "DragNoteText").Text);
         Assert.Null(model.DropMessage); // the window says it only when the drag ends
 
-        Send(window, RawDragEventType.Drop, Centre, many);
-        Assert.Equal("Drop one file at a time.", model.DropMessage);
+        Send(window, RawDragEventType.Drop, Centre, shortcut);
+        Assert.Equal("This is a shortcut. Drop the file itself.", model.DropMessage);
         Assert.Equal(MainState.Empty, model.State);
         Assert.False(OverlayShown(window));
-        Assert.Equal("Drop one file at a time.", Named<TextBlock>(window, "RefusalAnnouncer").Text);
+        Assert.Equal("This is a shortcut. Drop the file itself.", Named<TextBlock>(window, "RefusalAnnouncer").Text);
         Assert.Equal(Colors.Transparent, Edge(window));
 
-        var folder = FakeStorage.Drag(await FakeStorage.FolderAsync(window, Directory.CreateTempSubdirectory("kalei-dragwin-").FullName));
-        Send(window, RawDragEventType.DragEnter, Centre, folder);
+        Send(window, RawDragEventType.DragEnter, Centre, shortcut);
         Assert.Null(model.DropMessage); // gone at the next drag
-        Send(window, RawDragEventType.DragLeave, Centre, folder); // Esc or out of the window ends a refused drag with the message too
-        Assert.Equal("Folders can't be dropped yet. Drop a file.", model.DropMessage);
+        Send(window, RawDragEventType.DragLeave, Centre, shortcut); // Esc or out of the window ends a refused drag with the message too
+        Assert.Equal("This is a shortcut. Drop the file itself.", model.DropMessage);
         Assert.Null(converter.TargetFormat);
+    }));
+
+    [Fact]
+    public Task Several_files_and_a_folder_are_taken_without_a_Donut_and_open_the_Batch() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, _) =>
+    {
+        var folder = Path.GetDirectoryName(Png("inside.png"))!;
+        var data = FakeStorage.Drag(await FakeStorage.FileAsync(window, Png()), await FakeStorage.FolderAsync(window, folder));
+        List<DragDropEffects> seen = [];
+        DragDrop.AddDropHandler(window, (_, e) => seen.Add(e.DragEffects));
+        Send(window, RawDragEventType.DragEnter, Centre, data);
+        Assert.Null(Donut(window));
+        Assert.False(OverlayShown(window));
+        Assert.Equal(Accent(), Edge(window));
+
+        Send(window, RawDragEventType.Drop, Centre, data);
+        await StateAsync(model, s => s == MainState.TargetChosen);
+
+        Assert.True(model.IsBatch);
+        Assert.Equal(2, model.Rows.Count);
+        Assert.Equal([DragDropEffects.Copy], seen);
+        Assert.Equal(Colors.Transparent, Edge(window));
     }));
 
     [Fact]
@@ -525,13 +543,13 @@ public sealed class DragWindowTests
     {
         await model.LoadAsync("C:\\samples\\file");
         var chosen = model.SelectedTarget;
-        var data = FakeStorage.Drag(await FakeStorage.FileAsync(window, Png()), await FakeStorage.FileAsync(window, Png("b.png")));
+        var data = await OneFileAsync(window, Png("a.lnk"));
         Send(window, RawDragEventType.DragEnter, Centre, data);
         Send(window, RawDragEventType.Drop, Centre, data);
 
         var line = Named<TextBlock>(window, "RefusalLine");
         Assert.True(line.IsVisible);
-        Assert.Equal("Drop one file at a time.", line.Text);
+        Assert.Equal("This is a shortcut. Drop the file itself.", line.Text);
         Assert.Equal((MainState.TargetChosen, chosen), (model.State, model.SelectedTarget));
 
         model.Remove(); // the state changes

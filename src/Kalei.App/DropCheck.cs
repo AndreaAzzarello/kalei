@@ -5,18 +5,19 @@ using Avalonia.Platform.Storage;
 namespace Kalei.App;
 
 /// <summary>What a drag carries, as far as the window is concerned (ticket 12b). Nothing is read from a file here: only the names the drag lists.</summary>
-/// <param name="Path">The local path of the one file to take; null unless the drag is accepted.</param>
+/// <param name="Path">The local path of the one file to take; null unless the drag is one file and is accepted.</param>
 /// <param name="RefusalKey">The text key of the reason, when the drag is refused with a message; null when it is accepted or silently ignored.</param>
-public sealed record DropCheck(string? Path, string? RefusalKey)
+/// <param name="Batch">The local paths of several files or of folders (ticket 14b); null for one file and for a drag that is not taken.</param>
+public sealed record DropCheck(string? Path, string? RefusalKey, IReadOnlyList<string>? Batch = null)
 {
-    public bool Accepted => Path is not null;
+    public bool Accepted => Path is not null || Batch is not null;
 
     public static readonly DropCheck Ignored = new(null, null);
 
     /// <summary>
-    /// Only real files of the file system are taken, one at a time. Text, links on the web, virtual files (an Outlook attachment, something inside an open zip: they
-    /// carry no file) and a file with no local path are ignored; several items, a folder and a shortcut are refused with a message. Symbolic links and junctions
-    /// stay the Broker's business, as for every Source.
+    /// Only real files and folders of the file system are taken: one file for its card, several items or a folder for a Batch. Text, links on the web, virtual
+    /// files (an Outlook attachment, something inside an open zip: they carry no file) and items with no local path are ignored; a shortcut dropped alone is refused
+    /// with a message (in a Batch it is a skipped row). Symbolic links and junctions stay the Broker's business, as for every Source.
     /// </summary>
     public static DropCheck Of(IDataTransfer data)
     {
@@ -25,14 +26,10 @@ public sealed record DropCheck(string? Path, string? RefusalKey)
             return Ignored;
         }
 
-        if (items.Length > 1)
+        if (items.Length > 1 || items[0] is IStorageFolder)
         {
-            return new(null, "drop.refused.many");
-        }
-
-        if (items[0] is IStorageFolder)
-        {
-            return new(null, "drop.refused.folder");
+            List<string> paths = [.. items.Select(i => i.TryGetLocalPath()).Where(p => !string.IsNullOrEmpty(p)).Select(p => p!)];
+            return paths.Count > 0 ? new(null, null, paths) : Ignored;
         }
 
         if (items[0].TryGetLocalPath() is not { Length: > 0 } path)
