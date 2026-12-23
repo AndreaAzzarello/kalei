@@ -47,6 +47,37 @@
       <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
     </Style>
 
+    <!-- The sections under the header. In a Batch they sit closer and the target label goes beside the chips, so the list keeps its room. -->
+    <Style Selector="StackPanel#Sections">
+      <Setter Property="Spacing" Value="16" />
+    </Style>
+    <Style Selector="StackPanel#Sections.batch">
+      <Setter Property="Spacing" Value="8" />
+    </Style>
+    <Style Selector="#TargetSection > TextBlock">
+      <Setter Property="DockPanel.Dock" Value="Top" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="StackPanel.batch #TargetSection > TextBlock">
+      <Setter Property="DockPanel.Dock" Value="Left" />
+      <Setter Property="Margin" Value="0,8,12,0" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
+    <!-- A row of the Batch: name and status; the chosen row shows its whole reason (a tooltip is for the mouse only). -->
+    <Style Selector="#BatchList ListBoxItem" x:DataType="app:BatchRow">
+      <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+      <Setter Property="Padding" Value="12,4" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="#BatchList TextBlock.detail">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="#BatchList ListBoxItem:selected TextBlock.detail, #BatchList ListBoxItem:focus TextBlock.detail">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
     <Style Selector="Path.glyph">
       <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
       <Setter Property="StrokeThickness" Value="1.75" />
@@ -54,10 +85,14 @@
       <Setter Property="StrokeLineCap" Value="Round" />
       <Setter Property="Stretch" Value="Uniform" />
     </Style>
+    <Style Selector="Path.glyph.failed">
+      <Setter Property="Stroke" Value="{DynamicResource ErrorBrush}" />
+    </Style>
   </Window.Styles>
 
   <Panel x:Name="Root">
-  <Grid RowDefinitions="Auto,*" Margin="24">
+  <!-- Rows: header, the Batch list, the actions of a Batch. Outside a Batch the card and its actions take both of the last rows. -->
+  <Grid x:Name="Layout" RowDefinitions="Auto,*,Auto" Margin="24">
 
     <!-- Header: Bloom and logotype on the left, Settings on the right (Settings arrives with ticket 24). -->
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
@@ -72,8 +107,50 @@
       </Button>
     </Grid>
 
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="16">
+    <!-- The Batch (ticket 14b): never inside a ScrollViewer or a StackPanel, which would give the list endless height and end its virtualisation. -->
+    <Grid x:Name="BatchPanel" Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8" Margin="0,0,0,12" IsVisible="{Binding IsBatch}">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <StackPanel VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="{Binding BatchCount}" FontSize="16" FontWeight="SemiBold" IsVisible="{Binding !IsFinished}" />
+          <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsFinished}">
+            <Panel Margin="0,0,8,0">
+              <Path x:Name="FailedGlyph" Classes="glyph" Width="20" Height="20" StrokeThickness="2" Stroke="{DynamicResource ErrorBrush}" IsVisible="{Binding HasFailures}"
+                    Data="M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M12,7.5 V13 M12,16.5 V17" />
+              <Path x:Name="SuccessGlyph" Classes="glyph" Width="20" Height="20" StrokeThickness="2.25" IsVisible="{Binding HasSuccess}" Data="M5,12.5 L10,17.5 L19,7" />
+            </Panel>
+            <TextBlock x:Name="SummaryLine" Grid.Column="1" Text="{Binding Summary}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+          </Grid>
+          <TextBlock x:Name="BatchMessageLine" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+        <Button x:Name="ShowOutputsButton" Grid.Column="1" Classes="secondary" Width="40" Padding="0" VerticalAlignment="Top" HorizontalContentAlignment="Center" IsVisible="{Binding CanShowOutputs}"
+                AutomationProperties.Name="{Binding ShowInFolderLabel}" ToolTip.Tip="{Binding ShowInFolderLabel}" Click="OnShowInFolderClick">
+          <Path Classes="glyph" Width="18" Height="18" Stroke="{DynamicResource TextBrush}" Data="M3,6 H9 L11,8 H21 V19 H3 Z" />
+        </Button>
+        <Button x:Name="BatchClearButton" Grid.Column="2" Classes="secondary" Width="40" Padding="0" VerticalAlignment="Top" HorizontalContentAlignment="Center"
+                AutomationProperties.Name="{Binding BatchClearLabel}" ToolTip.Tip="{Binding BatchClearLabel}" Click="OnRemoveClick" IsEnabled="{Binding !IsBusy}">
+          <Path Classes="glyph" Width="14" Height="14" Stroke="{DynamicResource TextBrush}" Data="M4,4 L20,20 M20,4 L4,20" />
+        </Button>
+      </Grid>
+      <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="4">
+        <ListBox x:Name="BatchList" ItemsSource="{Binding Rows}" Background="Transparent" Padding="0" BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{Binding BatchListA11y}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="app:BatchRow">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" ToolTip.Tip="{Binding AccessibleName}">
+                <Path Classes="glyph" Classes.failed="{Binding IsFailed}" Width="16" Height="16" VerticalAlignment="Center" Data="{Binding Status, Converter={x:Static app:Converters.Status}}" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="detail" Text="{Binding Text}" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+    </Grid>
+
+    <ScrollViewer x:Name="Scroller" Grid.Row="1" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="Sections" Classes.batch="{Binding IsBatch}">
 
         <!-- A refused drag, in every state but the first (the Drop zone shows it there). Set by code; read aloud by the live region below. -->
         <TextBlock x:Name="RefusalLine" IsVisible="False" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
@@ -87,12 +164,15 @@
             <TextBlock Text="{Binding DropTitle}" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" />
             <TextBlock Text="{Binding DropMessage}" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
                        IsVisible="{Binding DropMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <Button x:Name="ChooseButton" Classes="secondary" HorizontalAlignment="Center" Content="{Binding ChooseLabel}" Click="OnChooseClick" />
+            <WrapPanel HorizontalAlignment="Center">
+              <Button x:Name="ChooseButton" Classes="secondary" Margin="4" Content="{Binding ChooseLabel}" Click="OnChooseClick" />
+              <Button x:Name="ChooseBatchFolderButton" Classes="secondary" Margin="4" Content="{Binding ChooseFolderLabel}" Click="OnChooseBatchFolderClick" />
+            </WrapPanel>
           </StackPanel>
         </Grid>
 
         <!-- File dropped: the card. -->
-        <Border IsVisible="{Binding HasFile}" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
+        <Border IsVisible="{Binding IsCard}" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
                 BorderThickness="1" CornerRadius="16" Padding="16" AutomationProperties.Name="{Binding FileName}">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
             <Border Width="96" Height="96" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource BgBrush}"
@@ -133,7 +213,7 @@
         </Border>
 
         <!-- Target Format. -->
-        <StackPanel IsVisible="{Binding TargetsVisible}" Spacing="8">
+        <DockPanel x:Name="TargetSection" IsVisible="{Binding TargetsVisible}">
           <TextBlock Text="{Binding TargetLabel}" FontSize="16" FontWeight="SemiBold" />
           <ListBox x:Name="TargetList" ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget, Mode=TwoWay}"
                    Background="Transparent" Padding="0" BorderThickness="0" AutomationProperties.Name="{Binding TargetListA11y}">
@@ -146,26 +226,33 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-        </StackPanel>
+        </DockPanel>
 
         <!-- Output folder (ticket 15): one line next to Choose, so the worst card still fits at 200%. The name wraps in two lines at most and ends in an ellipsis; the whole path is in the tooltip and the screen-reader name. Back to the source folder shows only when a folder was chosen. -->
         <StackPanel IsVisible="{Binding IsIdle}" Spacing="8">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
             <StackPanel Spacing="2" VerticalAlignment="Center">
               <TextBlock Text="{Binding OutputLabel}" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
               <TextBlock Text="{Binding OutputFolderLabel}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                          ToolTip.Tip="{Binding OutputFolderA11y}" AutomationProperties.Name="{Binding OutputFolderA11y}" />
             </StackPanel>
-            <Button x:Name="OutputChooseButton" Grid.Column="1" Classes="secondary" Content="{Binding OutputChooseLabel}" Click="OnChooseFolderClick" />
+            <!-- In a Batch the way back to the source folder is an icon beside Choose: there is no line to spare. -->
+            <Button x:Name="BatchOutputResetButton" Grid.Column="1" Classes="secondary" Width="40" Padding="0" HorizontalContentAlignment="Center" IsVisible="{Binding CanResetBatchOutput}"
+                    AutomationProperties.Name="{Binding OutputResetLabel}" ToolTip.Tip="{Binding OutputResetLabel}" Click="OnSourceFolderClick">
+              <Path Classes="glyph" Width="16" Height="16" Stroke="{DynamicResource TextBrush}" Data="M9,5 L4,10 L9,15 M4,10 H15 A5,5 0 0 1 15,20 H11" />
+            </Button>
+            <Button x:Name="OutputChooseButton" Grid.Column="2" Classes="secondary" Content="{Binding OutputChooseLabel}" Click="OnChooseFolderClick" />
           </Grid>
           <Button x:Name="OutputResetButton" Classes="secondary" HorizontalAlignment="Left" Content="{Binding OutputResetLabel}"
-                  IsVisible="{Binding HasChosenFolder}" Click="OnSourceFolderClick" />
+                  IsVisible="{Binding CanResetOutput}" Click="OnSourceFolderClick" />
           <TextBlock x:Name="OutputNoteLine" Text="{Binding OutputNote}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                      AutomationProperties.LiveSetting="Polite" IsVisible="{Binding OutputNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
 
-        <Button x:Name="ConvertButton" Classes="primary" HorizontalAlignment="Right" Content="{Binding ConvertLabel}"
-                IsVisible="{Binding IsIdle}" IsEnabled="{Binding CanConvert}" Click="OnConvertClick" />
+        <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding IsIdle}">
+          <Button x:Name="RetryBatchButton" Classes="secondary" Content="{Binding RetryBatchLabel}" IsVisible="{Binding CanRetry}" Click="OnRetryBatchClick" />
+          <Button x:Name="ConvertButton" Classes="primary" Content="{Binding ConvertLabel}" IsVisible="{Binding IsIdle}" IsEnabled="{Binding CanConvert}" Click="OnConvertClick" />
+        </WrapPanel>
 
         <!-- Converting and Cancelling: the bar in the accent (8 px, no shimmer) and Cancel. -->
         <StackPanel IsVisible="{Binding IsConverting}" Spacing="16">

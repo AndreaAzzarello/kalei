@@ -2,6 +2,51 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b: criterion 2 measured on the reference VM
+- Met for folders (10,000 files: at most 36 ms), not met for loose files: 112 ms at 3,000, 1,095 ms at 10,000, spent inside Avalonia's `TryGetFiles`. Accepted as a known limit for 1.0 (ticket 14b, issue #91). No code change.
+
+## 2026-12-23 — Ticket 14b: a probe that cannot write ended the App
+- On the VM `--batch-marks C:\...` (a normal user cannot create a file there): the App ended at the first drag or folder choice. The same for `--startup-marks` and `--drag-marks`. A line that cannot be written is now lost, nothing else.
+
+## 2026-12-23 — Ticket 14b: every file of a Batch failed in the published App
+- Manual test: two or more files ended as `E_CRASH`. `System.Threading.Tasks.Parallel` was in the folder but not in `Kalei.App.deps.json`: a manifest left by an earlier publish was reused. Clean builds (CI) were not affected.
+- `Directory.Build.targets` makes the manifest again at every trimmed publish (App and Worker); `PublishedDepsTests` failed on both before it.
+- A failed row writes the error code before the sentence; a row with the keyboard focus shows it whole.
+- Noted on ticket 25: an exception of the App shows as a crash of the converter.
+
+## 2026-12-23 — Ticket 14b, PR 1: second pass on the review
+- A dropped Batch kept the drag look for the whole search for files: it goes at the drop.
+- The probe counted the start of the App in its first line and not the layout of the list in "loaded": a start line at the drag or at the choice, "loaded" written after layout.
+- A failed row's icon is in the error colour.
+- Added tests: layout while converting, closing during the search and during the name clash question. Screenshots redone, with the converting state.
+
+## 2026-12-23 — Ticket 14b, PR 1: review (ponytail) and checks
+- Unused members removed (`HasSummary`, `ToString` of the row, and `IsFailed`, brought back below for the icon colour). First pass too shallow: see the entry above.
+- Release build with warnings as errors, format check, 1242 tests, both publishes with warnings as errors.
+
+## 2026-12-23 — Ticket 14b, step 5: the probe of the UI thread, documents
+- `--batch-marks <file>`: longest gap of the UI thread per step (dropped, loaded, converted, closing), numbers only. The 100 ms of criterion 2 are still to be measured on the reference VM.
+- app-flow (states 1, 9, D6, edge), design brief (Batch layout), notes in tickets 14b and 25.
+
+## 2026-12-23 — Ticket 14b, step 4: files and folders are dropped
+- `DropCheck`: several items or a folder are a Batch; the refusals "one file at a time" and "no folders" are gone, a shortcut alone is still refused. A Batch in the air is not looked at and has no Donut (PR 2).
+- Tests of 12b that expected the refusals rewritten; "Choose files" and the Drop zone's screen-reader name speak of files and folders.
+
+## 2026-12-23 — Ticket 14b, step 3: the Batch in the window
+- A virtualised list above the card's `ScrollViewer`, which holds the actions in a Batch: rows `Auto,*,Auto`, only the scroller moves (replacing the row definitions from code left it unmeasured).
+- To keep two rows of the list at 200% and at 480x440: target label beside the chips, "Show in folder" and "Use the source folder" as icon buttons, in a Batch only.
+- "Choose files" takes several, "Choose folder…" takes a folder. Closing during a run hides the window and ends it when the Core has stopped.
+- Tests: layout in en and it at three sizes, 10,000 rows (under 40 controls), automation names, edge, focus, arrows, closing; screenshots in both themes.
+
+## 2026-12-23 — Ticket 14b, step 2: the Batch in the ViewModel
+- `MainViewModel.Batch.cs` and `BatchRow`: scan and run off the UI thread, progress queued and taken every 100 ms (only the changed rows), Cancel all, Retry (failed and cancelled, same target only), summary and edge.
+- A cancelled run with no failure has no edge; a run where every file was skipped keeps the Done edge and says "No file converted" (owner). "Retry (N)" is the label.
+- `StopAsync` cancels and waits for the Core: tried with the real sandbox, no temporary file, journal entry or Worker left.
+- "No format in common" cannot happen with the shipped image manifest: proved with a made-up catalog.
+
+## 2026-12-23 — Ticket 14b, step 1: the Category of a Batch row
+- `BatchItem.Category` (from the header, "other" when not read): the window takes its accent from it.
+
 ## 2026-12-23 — Ticket 14a, criterion 6 measured on the reference VM
 - 10,000 small PNGs with 1 Worker: all done, Core peak working set 79 MB (limit 500), Worker 28 MB, scan 0.6 s, no journal entry or temporary file left. Three 8000 x 8000: all done, Worker 388 MB.
 - Time per file about 160 to 170 ms, estimated from the progress lines: the VM stood still between files 500 and 1,000, so the report's run time is not a measure.

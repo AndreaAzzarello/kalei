@@ -45,7 +45,7 @@ public sealed class App : Application
         var text = new Localizer(System.Globalization.CultureInfo.CurrentUICulture.Name);
         var model = new MainViewModel(inspector, ready.Task, text, converter, new WindowsShellReveal(), limits) { AskOnClash = StartupMarks.AskOnConflict };
 
-        return new MainWindow(model, WindowsAnimations.Enabled, () =>
+        var window = new MainWindow(model, WindowsAnimations.Enabled, () =>
         {
             var startup = new AppStartup(journal, () => ModuleCatalog.LoadFolder(Path.Combine(folder, "modules")), () => setup.Prepare() == SandboxSetupStatus.Ready);
             _ = startup.Ready.ContinueWith(t =>
@@ -60,6 +60,8 @@ public sealed class App : Application
                 }
             }, TaskScheduler.Default);
         }, text, ready.Task, StartupMarks.DragFile);
+        window.Probe = StartupMarks.BatchFile is { } marks ? new GapProbe(marks) : null;
+        return window;
     }
 
     /// <summary>Builds the real inspector once the manifests are known, and keeps that one: the limit of two inspection Workers lives in it, so a new inspector for each file would limit nothing.</summary>

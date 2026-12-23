@@ -108,7 +108,7 @@ public sealed partial class MainWindow
         // The platform may deliver a Drop after a DragOver said no, and a Drop may come with no Enter before it: look at the drag again.
         var check = model.IsBusy ? new DropCheck(null, "drop.refused.busy") : drag?.Check ?? DropCheck.Of(e.DataTransfer);
         e.DragEffects = check.Accepted && CanCopy(e) ? DragDropEffects.Copy : DragDropEffects.None; // always a copy: the Source is never moved (S4)
-        if (check.Path is not { } path || e.DragEffects == DragDropEffects.None)
+        if (!check.Accepted || e.DragEffects == DragDropEffects.None)
         {
             if (check.RefusalKey is { } key)
             {
@@ -118,8 +118,16 @@ public sealed partial class MainWindow
             return;
         }
 
+        Probe?.Write("dropped", 0); // what reading the names of a large drag cost
         var at = e.GetPosition(Root);
         var id = ++_dropIds;
+        if (check.Path is not { } path)
+        {
+            SetLookBack(); // now: the search for the files may be long, and the drag is over
+            await model.LoadBatchAsync(check.Batch!);
+            return;
+        }
+
         await model.LoadAsync(path, chosen is not null); // a release on a Slice is a choice: no debounce
         if (_drag is null)
         {
@@ -151,6 +159,7 @@ public sealed partial class MainWindow
         }
 
         ClearRefusal();
+        Probe?.Write("enter", 0); // the start line: what follows counts from the drag, not from the start of the App
         var check = model.IsBusy ? new DropCheck(null, "drop.refused.busy") : DropCheck.Of(e.DataTransfer);
         var drag = _drag = new Drag(check);
         if (!check.Accepted || !CanCopy(e))
@@ -167,6 +176,11 @@ public sealed partial class MainWindow
         e.DragEffects = DragDropEffects.Copy;
         DropEdge.StrokeThickness = 3;
         SetLook("other"); // until the header has been read: never the Category from the name
+        if (check.Path is not { } path)
+        {
+            return; // a Batch: nothing is looked at while it is in the air, and there is no Donut yet
+        }
+
         var donut = _donut ??= NewDonut();
         donut.Face = null; // the Hub alone: "analysing"
         donut.Measure(Size.Infinity);
@@ -176,7 +190,7 @@ public sealed partial class MainWindow
         DragOverlay.IsVisible = true;
         ShowNote(_text["drop.analysing"], null, new Rect(at, donut.DesiredSize));
         _ = donut.OpenAsync();
-        Reading = ReadAsync(drag, check.Path!);
+        Reading = ReadAsync(drag, path);
     }
 
     /// <summary>The header off the UI thread, then the catalog: the Slices fill in. A newer drag, a Leave or a Drop makes the answer worthless and it is dropped.</summary>

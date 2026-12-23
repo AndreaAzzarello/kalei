@@ -22,7 +22,7 @@ public sealed class WindowLayoutTests
 
     private static void AssertNothingClipped(Window window, string what)
     {
-        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First();
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First(c => c.Name == "Scroller"); // the Batch list has one of its own
         Assert.True(scroller.Extent.Height <= scroller.Viewport.Height + 0.5, $"{what}: content {scroller.Extent.Height} is taller than the room {scroller.Viewport.Height}");
         Assert.True(scroller.Extent.Width <= scroller.Viewport.Width + 0.5, $"{what}: content {scroller.Extent.Width} is wider than the room {scroller.Viewport.Width}");
     }
@@ -99,11 +99,62 @@ public sealed class WindowLayoutTests
         return path;
     }
 
+    /// <summary>Ticket 14b: in every state of a Batch the actions are whole and the list keeps room for two rows, also at 200%.</summary>
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public Task A_Batch_fits_in_every_state_and_keeps_two_rows(string language, double width, double height) => HeadlessApp.RunAsync(async () =>
+    {
+        using var root = new Kalei.Tests.Platform.TempFolder();
+        foreach (var name in (string[])["a.png", "b.png", "c.png", "d.png", "e.png", "f.png", "g.png"])
+        {
+            File.Copy(Samples.Path("png/valid.png"), root.Combine(name));
+        }
+
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var converter = new BatchViewModelTests.Converter(async (path, _) =>
+        {
+            await gate.Task;
+            return Path.GetFileName(path) switch
+            {
+                "a.png" => new Kalei.Core.Conversions.ConversionResult { Error = Kalei.Core.Ipc.ErrorCode.Io },
+                "b.png" => new Kalei.Core.Conversions.ConversionResult { Error = Kalei.Core.Ipc.ErrorCode.Cancelled },
+                "c.png" => new Kalei.Core.Conversions.ConversionResult { Skipped = true },
+                _ => new Kalei.Core.Conversions.ConversionResult { OutputPath = path + ".webp" },
+            };
+        });
+        var (window, model) = await WindowFixture.OpenAsync(width, height, language, null, converter: converter);
+
+        void Check(string state)
+        {
+            HeadlessApp.Settle(window);
+            AssertNothingClipped(window, $"{state} {language} {width}x{height}");
+            var list = window.GetVisualDescendants().OfType<ListBox>().First(c => c.Name == "BatchList");
+            Assert.True(list.Bounds.Height >= 88, $"{state} {language} {width}x{height}: the list is {list.Bounds.Height} high");
+            var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First(c => c.Name == "Scroller");
+            var bottom = scroller.TranslatePoint(new Point(0, scroller.Bounds.Height), window)!.Value.Y;
+            Assert.True(bottom <= window.ClientSize.Height - 23.5, $"{state} {language} {width}x{height}: the actions end at {bottom}");
+        }
+
+        await model.LoadBatchAsync(Directory.GetFiles(root.Path));
+        Check("loaded");
+
+        // The worst foot: a chosen folder (one more button) and every action of a finished run.
+        model.ChooseOutputFolder(root.Path);
+        var run = model.ConvertAsync();
+        Assert.True(model.IsConverting);
+        Check("converting");
+        gate.SetResult();
+        await run;
+        Assert.True(model.CanRetry && model.CanShowOutputs);
+        Check("finished");
+        window.Close();
+    });
+
     [Fact]
     public Task The_check_can_fail_so_that_a_pass_means_something() => HeadlessApp.RunAsync(async () =>
     {
         var (window, _) = await WindowFixture.OpenAsync(560, 200, "en", WindowFixture.Worst("en"));
-        window.GetVisualDescendants().OfType<ScrollViewer>().First().MaxHeight = 100; // less room than the content needs
+        window.GetVisualDescendants().OfType<ScrollViewer>().First(c => c.Name == "Scroller").MaxHeight = 100; // less room than the content needs
         window.UpdateLayout();
 
         var error = Assert.ThrowsAny<Exception>(() => AssertNothingClipped(window, "too small"));
@@ -147,7 +198,7 @@ public sealed class WindowLayoutTests
         HeadlessApp.Settle(window);
 
         var line = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "OutputNoteLine");
-        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First();
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First(c => c.Name == "Scroller");
         Assert.True(line.IsEffectivelyVisible);
         Assert.StartsWith(language == "it" ? "Niente convertito" : "Nothing converted", line.Text);
         Assert.True(line.Bounds.Height <= (3 * 24) + 1, $"line {line.Bounds}");

@@ -26,6 +26,10 @@ public sealed class StartupMarksTests : IDisposable
         Assert.Null(StartupMarks.FileFrom(["--remove-sandbox"]));
     }
 
+    // --startup-marks and --drag-marks write through the same method. A folder as the file is refused to every user, an administrator included.
+    [Fact]
+    public void A_report_that_cannot_be_written_does_not_throw() => Assert.False(StartupMarks.WriteReport("shipped-drag", _root.Path));
+
     [Fact]
     public void The_drag_report_is_asked_for_by_its_own_argument_and_a_file_only()
     {

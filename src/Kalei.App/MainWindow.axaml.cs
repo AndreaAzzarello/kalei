@@ -20,7 +20,7 @@ public sealed partial class MainWindow : Window
     private readonly Action? _firstFramesDone;
     private readonly Func<bool> _animations = () => true;
     private MainState _lastState;
-    private bool _started;
+    private bool _started, _stopped;
 
     // The designer and the headless tests build the window with no ViewModel; the real one always has it.
     public MainWindow()
@@ -55,6 +55,15 @@ public sealed partial class MainWindow : Window
             {
                 case nameof(MainViewModel.Category):
                     _ = ApplyAccentAsync();
+                    break;
+                case nameof(MainViewModel.Rows) when viewModel.Rows.Count > 0:
+                    // After layout and render: what the list cost counts in this line.
+                    Dispatcher.UIThread.Post(() => Probe?.Write("loaded", viewModel.Rows.Count), DispatcherPriority.Background);
+                    break;
+                case nameof(MainViewModel.IsBatch):
+                    // The free room goes to the list in a Batch, to the card and its actions otherwise.
+                    Grid.SetRow(Scroller, viewModel.IsBatch ? 2 : 1);
+                    Grid.SetRowSpan(Scroller, viewModel.IsBatch ? 1 : 2);
                     break;
                 case nameof(MainViewModel.State):
                     OnStateChanged(viewModel.State);
@@ -101,6 +110,9 @@ public sealed partial class MainWindow : Window
 
     private MainViewModel? Model => DataContext as MainViewModel;
 
+    /// <summary>Only with <c>--batch-marks</c>.</summary>
+    internal GapProbe? Probe { get; set; }
+
     private void FitToScreen()
     {
         if (Screens.ScreenFromWindow(this) is not { } screen)
@@ -135,6 +147,11 @@ public sealed partial class MainWindow : Window
         }
 
         ClearRefusal();
+        if (Model is { IsFinished: true } finished)
+        {
+            Probe?.Write("converted", finished.Rows.Count);
+        }
+
         if (state is not (MainState.Converting or MainState.Cancelling))
         {
             _ringArmed = false; // the ring belongs to one Conversion started from the Donut
@@ -153,6 +170,9 @@ public sealed partial class MainWindow : Window
             MainState.Done => ShowFolderButton,
             MainState.Error => RetryButton,
             MainState.Empty when _lastState is MainState.Done or MainState.Converting or MainState.Cancelling => ChooseButton,
+            MainState.TargetChosen when Model is { IsBatch: true } batch && _lastState is MainState.Converting or MainState.Cancelling =>
+                batch.CanRetry ? RetryBatchButton : batch.CanShowOutputs ? ShowOutputsButton : ConvertButton,
+            MainState.TargetChosen when Model is { IsBatch: true } && _lastState == MainState.FileDropped => TargetList,
             MainState.TargetChosen or MainState.FileDropped when _lastState == MainState.Error => TargetList,
             MainState.TargetChosen when _lastState is MainState.Converting or MainState.Cancelling => ConvertButton,
             _ => null,
@@ -215,11 +235,83 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = model.PickerTitle, AllowMultiple = false });
-        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = model.PickerTitle, AllowMultiple = true });
+        var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+        if (paths.Count == 1)
         {
-            await model.LoadAsync(path);
+            await model.LoadAsync(paths[0]);
         }
+        else if (paths.Count > 1)
+        {
+            Probe?.Write("chosen", 0);
+            await model.LoadBatchAsync(paths);
+        }
+    }
+
+    private async void OnChooseBatchFolderClick(object? sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model)
+        {
+            return;
+        }
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = model.BatchPickerTitle, AllowMultiple = false });
+        if (folders.Count == 0)
+        {
+            return;
+        }
+
+        if (folders[0].TryGetLocalPath() is { Length: > 0 } path)
+        {
+            Probe?.Write("chosen", 0);
+            await model.LoadBatchAsync([path]);
+        }
+        else
+        {
+            model.Refuse("output.unsupported");
+        }
+    }
+
+    private async void OnRetryBatchClick(object? sender, RoutedEventArgs e)
+    {
+        if (Model is { } model)
+        {
+            await model.RetryBatchAsync();
+        }
+    }
+
+    // Closing while something is being converted: the window goes at once, the process only when the Core has ended its Workers and removed what was
+    // half written. A shutdown of Windows is not held back: the journal cleans up at the next start.
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || Model is not { } model)
+        {
+            return;
+        }
+
+        if (!_stopped)
+        {
+            Probe?.Write("closing", model.Rows.Count);
+        }
+
+        if (model.IsWorking && !_stopped && e.CloseReason != WindowCloseReason.OSShutdown)
+        {
+            e.Cancel = true;
+            Hide();
+            _ = CloseWhenStoppedAsync(model);
+        }
+        else
+        {
+            model.Dispose(); // a search for files or an inspection in progress
+        }
+    }
+
+    private async Task CloseWhenStoppedAsync(MainViewModel model)
+    {
+        await model.StopAsync();
+        _stopped = true;
+        Close();
     }
 
     private void OnRemoveClick(object? sender, RoutedEventArgs e)
@@ -238,7 +330,7 @@ public sealed partial class MainWindow : Window
 
     private void OnCancelClick(object? sender, RoutedEventArgs e) => Model?.Cancel();
 
-    private void OnShowInFolderClick(object? sender, RoutedEventArgs e) => Model?.ShowInFolder();
+    private void OnShowInFolderClick(object? sender, RoutedEventArgs e) => Model?.ShowInFolder(BatchList.SelectedItem as BatchRow);
 
     private void OnConvertAnotherClick(object? sender, RoutedEventArgs e) => Model?.ConvertAnother();
 

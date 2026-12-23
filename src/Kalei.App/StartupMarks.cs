@@ -22,6 +22,9 @@ public static class StartupMarks
     /// <summary>Ticket 15, for trying it by hand until Settings (ticket 24) has the selector: starts the App with the name clash mode "ask every time". Without it a taken name is renamed automatically.</summary>
     public const string AskOnConflictArgument = "--ask-on-conflict";
 
+    /// <summary>Ticket 14b: the longest stops of the UI thread during a Batch go to this file (<see cref="GapProbe"/>). It combines with <see cref="AskOnConflictArgument"/>.</summary>
+    public const string BatchArgument = "--batch-marks";
+
     private static readonly string[] Names = new string[16];
     private static readonly long[] Ticks = new long[16];
     private static int s_count;
@@ -31,6 +34,9 @@ public static class StartupMarks
 
     /// <summary>Where the report of the first drag goes; null when the App was not asked to measure it.</summary>
     public static string? DragFile { get; set; }
+
+    /// <summary>Where the gaps of the UI thread go; null when the App was not asked to measure them.</summary>
+    public static string? BatchFile { get; set; }
 
     /// <summary>True when the App was started with <see cref="AskOnConflictArgument"/>.</summary>
     public static bool AskOnConflict { get; set; }
@@ -60,6 +66,13 @@ public static class StartupMarks
     /// <summary>The file named after <c>--drag-marks</c>, or null if the arguments are anything else.</summary>
     public static string? DragFileFrom(string[] args) => args is [DragArgument, { Length: > 0 } file] ? file : null;
 
+    /// <summary>The file named after <c>--batch-marks</c>, wherever it stands among the arguments; null without one.</summary>
+    public static string? BatchFileFrom(string[] args)
+    {
+        var at = Array.IndexOf(args, BatchArgument);
+        return at >= 0 && at + 1 < args.Length && args[at + 1].Length > 0 ? args[at + 1] : null;
+    }
+
     /// <summary>Appends one JSON line to <paramref name="target"/> (default <see cref="OutputFile"/>); false if there is nothing to write.</summary>
     public static bool WriteReport(string build, string? target = null)
     {
@@ -83,7 +96,15 @@ public static class StartupMarks
             .Append(",\"cpuMs\":").Append(process.TotalProcessorTime.TotalMilliseconds.ToString("F0", inv))
             .Append(",\"peakWorkingSetMB\":").Append((process.PeakWorkingSet64 / 1048576.0).ToString("F1", inv))
             .Append(",\"cpus\":").Append(Environment.ProcessorCount.ToString(inv)).Append("}\n");
-        File.AppendAllText(file, line.ToString());
+        try
+        {
+            File.AppendAllText(file, line.ToString());
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            return false; // a measure never stops the App
+        }
+
         return true;
     }
 }

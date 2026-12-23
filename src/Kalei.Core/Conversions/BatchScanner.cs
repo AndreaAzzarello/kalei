@@ -35,6 +35,9 @@ public sealed record BatchItem
 
     public string? Format { get; init; }
 
+    /// <summary>The Category of the header ("other" when the header was not read): the window's accent.</summary>
+    public string Category { get; init; } = "other";
+
     public IReadOnlyList<string> Targets { get; init; } = [];
 
     /// <summary>Null if the file can be converted, as far as its header says.</summary>
@@ -215,7 +218,7 @@ public static class BatchScanner
                 return item with { Skip = SkipReason.Unsupported };
             }
 
-            item = item with { Format = format, Targets = TargetFormats.For(catalog, format) };
+            item = item with { Format = format, Category = detected.Category, Targets = TargetFormats.For(catalog, format) };
             return length > Math.Min(limits.MaxImageBytes, ConversionLimits.HardMaxImageBytes) ? item with { Skip = SkipReason.OverLimit } : item;
         }
     }

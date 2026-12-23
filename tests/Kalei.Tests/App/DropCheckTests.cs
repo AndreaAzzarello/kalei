@@ -27,16 +27,20 @@ public sealed class DropCheckTests
     });
 
     [Fact]
-    public Task Several_files_and_a_folder_are_refused_with_their_own_message() => HeadlessApp.RunAsync(async () =>
+    public Task Several_items_and_a_folder_are_a_Batch_with_their_local_paths() => HeadlessApp.RunAsync(async () =>
     {
         var window = new Window();
-        var one = await FakeStorage.FileAsync(window, Temp("a.png"));
-        var two = await FakeStorage.FileAsync(window, Temp("b.png"));
-        var folder = await FakeStorage.FolderAsync(window, Directory.CreateTempSubdirectory("kalei-drop-").FullName);
-        Assert.Equal("drop.refused.many", DropCheck.Of(FakeStorage.Drag(one, two)).RefusalKey);
-        Assert.Equal("drop.refused.many", DropCheck.Of(FakeStorage.Drag(one, folder)).RefusalKey);
-        Assert.Equal("drop.refused.folder", DropCheck.Of(FakeStorage.Drag(folder)).RefusalKey);
-        Assert.False(DropCheck.Of(FakeStorage.Drag(folder)).Accepted);
+        var (a, b) = (Temp("a.png"), Temp("b.lnk"));
+        var folder = Directory.CreateTempSubdirectory("kalei-drop-").FullName;
+        var one = await FakeStorage.FileAsync(window, a);
+        var many = DropCheck.Of(FakeStorage.Drag(one, await FakeStorage.FileAsync(window, b), await FakeStorage.FolderAsync(window, folder)));
+        Assert.True(many.Accepted);
+        Assert.Null(many.Path);
+        Assert.Null(many.RefusalKey); // a shortcut among others is a skipped row, not a refusal
+        Assert.Equal([a, b, folder], many.Batch!.Select(p => Path.TrimEndingDirectorySeparator(p)).ToArray());
+
+        var alone = DropCheck.Of(FakeStorage.Drag(await FakeStorage.FolderAsync(window, folder)));
+        Assert.Equal(folder, Path.TrimEndingDirectorySeparator(Assert.Single(alone.Batch!)));
     });
 
     [Theory]

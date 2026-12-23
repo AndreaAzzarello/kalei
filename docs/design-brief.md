@@ -77,6 +77,9 @@ The set must remain distinguishable for common colour-vision deficiencies; icon 
 ```
 Content is left-aligned except the Drop zone message (centred). After a drop, the Drop zone shrinks into a file card (name, real Format, size, preview) and the target row appears below. In a Batch the card becomes a list with one status per row and one target Format for the whole Batch (1.0).
 
+## Batch layout
+The list takes the free height between the header and the actions and always keeps two rows (480x440 and 200% included). A row is 44 DIP: a status icon, the name with its dropped folder, and the status in words with the reason; the chosen or focused row shows the whole reason. The error code comes before the sentence, so that a cut row keeps it. In a Batch only, the target label sits beside the chips and "Show in folder" and "Use the source folder" are icon buttons with their words as name and tooltip.
+
 ## Window edge
 A solid 2 px border drawn inside the client area (not the system frame: the DWM border-colour attribute exists only on Windows 11, and 1.0 also supports Windows 10 22H2). No glow, blur or shadow (principle 2).
 | State | Border | Always with |
@@ -107,7 +110,7 @@ After a release on a Slice the Donut closes and a ring takes its place at the po
 - It is a button: a click cancels the Conversion, the same command as Cancel, disabled with it while the Worker stops. The pointer over it shows the surface colour and a tooltip ("Cancel conversion"). It is not focusable and not in the tab order: the keyboard keeps the Cancel button.
 
 ### Note while a drag is refused
-A drag the window does not take (several files, a folder, a shortcut, a Conversion in progress) shows one line of text in a surface box with the `outline` border under the cursor, in the interface font; at the end of the drag the same sentence is shown in the window and read by a screen reader.
+A drag the window does not take (a shortcut alone, a Conversion in progress) shows one line of text in a surface box with the `outline` border under the cursor, in the interface font; at the end of the drag the same sentence is shown in the window and read by a screen reader.
 
 ### Donut faces
 Targets are taken from the [matrix](conversion-matrix.md) with the Source Format excluded. Up to 8 targets on the front Face, ordered by how common they are; a back Face exists only when more than 8 remain, and the "Mouse wheel: more formats" hint is hidden when there is none.
