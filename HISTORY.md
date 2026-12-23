@@ -2,6 +2,9 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b: a probe that cannot write ended the App
+- On the VM `--batch-marks C:\...` (a normal user cannot create a file there): the App ended at the first drag or folder choice. The same for `--startup-marks` and `--drag-marks`. A line that cannot be written is now lost, nothing else.
+
 ## 2026-12-23 — Ticket 14b: every file of a Batch failed in the published App
 - Manual test: two or more files ended as `E_CRASH`. `System.Threading.Tasks.Parallel` was in the folder but not in `Kalei.App.deps.json`: a manifest left by an earlier publish was reused. Clean builds (CI) were not affected.
 - `Directory.Build.targets` makes the manifest again at every trimmed publish (App and Worker); `PublishedDepsTests` failed on both before it.

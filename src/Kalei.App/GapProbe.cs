@@ -40,7 +40,15 @@ internal sealed class GapProbe
     public void Write(string step, int rows)
     {
         Tick(); // a block that is still going on counts in this line
-        File.AppendAllText(_file, string.Create(CultureInfo.InvariantCulture, $"{{\"step\":\"{step}\",\"rows\":{rows},\"maxGapMs\":{_worst.TotalMilliseconds:F0}}}\n"));
+        try
+        {
+            File.AppendAllText(_file, string.Create(CultureInfo.InvariantCulture, $"{{\"step\":\"{step}\",\"rows\":{rows},\"maxGapMs\":{_worst.TotalMilliseconds:F0}}}\n"));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // The line is lost: a measure never stops the App.
+        }
+
         _worst = TimeSpan.Zero;
         _last = _clock.GetTimestamp(); // not the writing of the line itself
     }

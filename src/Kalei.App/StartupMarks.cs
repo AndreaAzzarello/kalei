@@ -96,7 +96,15 @@ public static class StartupMarks
             .Append(",\"cpuMs\":").Append(process.TotalProcessorTime.TotalMilliseconds.ToString("F0", inv))
             .Append(",\"peakWorkingSetMB\":").Append((process.PeakWorkingSet64 / 1048576.0).ToString("F1", inv))
             .Append(",\"cpus\":").Append(Environment.ProcessorCount.ToString(inv)).Append("}\n");
-        File.AppendAllText(file, line.ToString());
+        try
+        {
+            File.AppendAllText(file, line.ToString());
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            return false; // a measure never stops the App
+        }
+
         return true;
     }
 }

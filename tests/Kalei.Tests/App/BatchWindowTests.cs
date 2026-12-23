@@ -251,6 +251,14 @@ public sealed class BatchWindowTests : IDisposable
         return Task.CompletedTask;
     });
 
+    // --batch-marks on a file the user may not create (C:\ for a normal user) ended the App at the first drag or choice.
+    [Fact]
+    public Task A_probe_that_cannot_write_does_not_throw() => HeadlessApp.RunAsync(() =>
+    {
+        new GapProbe(_root.Path).Write("enter", 0);
+        return Task.CompletedTask;
+    });
+
     /// <summary>Screenshots for the owner, only when <c>KALEI_SHOTS</c> names a folder.</summary>
     [Fact]
     public Task Batch_shots() => HeadlessApp.RunAsync(async () =>
