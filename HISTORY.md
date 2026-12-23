@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-23 — Ticket 14b, PR 1: review (ponytail) and checks
+- Three unused members removed (`IsFailed`, `HasSummary`, `ToString` of the row). Nothing else found.
+- Release build with warnings as errors, format check, 1242 tests, both publishes with warnings as errors.
+
 ## 2026-12-23 — Ticket 14b, step 5: the probe of the UI thread, documents
 - `--batch-marks <file>`: longest gap of the UI thread per step (dropped, loaded, converted, closing), numbers only. The 100 ms of criterion 2 are still to be measured on the reference VM.
 - app-flow (states 1, 9, D6, edge), design brief (Batch layout), notes in tickets 14b and 25.

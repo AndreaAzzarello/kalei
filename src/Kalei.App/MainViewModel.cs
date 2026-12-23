@@ -192,7 +192,7 @@ public sealed partial class MainViewModel(IFileInspector inspector, Task<Startup
         nameof(IsEmpty), nameof(HasFile), nameof(IsIdle), nameof(IsConverting), nameof(IsCancelling), nameof(IsDone), nameof(IsError),
         nameof(IsBusy), nameof(TargetsVisible), nameof(CanConvert), nameof(CanCancel), nameof(Edge), nameof(StatusText),
         nameof(PoliteAnnouncement), nameof(AssertiveAnnouncement), nameof(IsBatch), nameof(IsCard), nameof(IsFinished), nameof(HasFailures),
-        nameof(HasSuccess), nameof(HasSummary), nameof(Summary), nameof(CanRetry), nameof(RetryBatchLabel), nameof(CanShowOutputs),
+        nameof(HasSuccess), nameof(Summary), nameof(CanRetry), nameof(RetryBatchLabel), nameof(CanShowOutputs),
         nameof(ConvertLabel), nameof(CancelLabel), nameof(CanResetOutput), nameof(CanResetBatchOutput),
     ];
 

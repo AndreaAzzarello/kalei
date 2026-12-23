@@ -14,9 +14,7 @@ public sealed class BatchRow(BatchItem item) : ViewModelBase
     /// <summary>The file name, with the dropped folder and its subfolders in front.</summary>
     public string Name { get; } = Path.Combine(item.Subfolder, Path.GetFileName(item.Path));
 
-    public BatchStatus Status { get => _status; private set { Set(ref _status, value); Raise(nameof(IsFailed)); } }
-
-    public bool IsFailed => Status == BatchStatus.Failed;
+    public BatchStatus Status { get => _status; private set => Set(ref _status, value); }
 
     /// <summary>The status in words, and why when skipped or failed.</summary>
     public string Text { get => _text; private set => Set(ref _text, value); }
@@ -36,6 +34,4 @@ public sealed class BatchRow(BatchItem item) : ViewModelBase
         Text = detail.Length == 0 ? word : $"{word} · {detail}";
         AccessibleName = detail.Length == 0 ? $"{Name}, {word}" : $"{Name}, {word}, {detail}";
     }
-
-    public override string ToString() => AccessibleName;
 }

@@ -54,8 +54,6 @@ public sealed partial class MainViewModel
 
     public bool HasSuccess => IsFinished && _failed == 0 && _cancelled == 0 && _done > 0;
 
-    public bool HasSummary => IsFinished;
-
     /// <summary>Converted or "No file converted", then what else happened. Never a file name.</summary>
     public string Summary
     {
