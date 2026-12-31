@@ -151,7 +151,7 @@ public sealed partial class MainViewModel
             return;
         }
 
-        if (start.Catalog is not { } catalog || !start.SandboxReady)
+        if (start.Catalog is null || !start.SandboxReady)
         {
             DropMessage = text[start.Catalog is null ? "startup.modules" : "startup.sandbox"];
             return;

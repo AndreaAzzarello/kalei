@@ -2,6 +2,10 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-31 — Ticket 14b, PR 2: after the review
+- Test that the scan stops looking at dropped files past the Batch limit; an unused variable removed.
+- Published App from clean artifacts: three files converted through "Choose files". A scripted drag did not reach the window: the real drag is left to the manual test.
+
 ## 2026-12-31 — Ticket 14b, PR 2: the Donut for a drag of several files
 - The files are looked for from DragEnter (headers only, off the UI thread) and the Donut opens with the common Formats; a release on a Slice converts the Batch, with the ring as Cancel all. The drop reuses the same search.
 - No Donut, and nothing read before the drop, with a folder or a cloud-only file (also a single one); none above the Batch limit or with no common Format.
