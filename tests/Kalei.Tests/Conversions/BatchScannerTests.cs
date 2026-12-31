@@ -29,6 +29,36 @@ public sealed class BatchScannerTests : IDisposable
 
     private static BatchScan Scan(params string[] paths) => Scan(null, paths);
 
+    [Fact]
+    public void Past_the_limit_no_further_dropped_file_is_looked_at()
+    {
+        var looked = 0;
+        var paths = new Counted([.. Enumerable.Range(0, 50).Select(i => Png(_root.Path, $"{i:00}.png"))], () => looked++);
+
+        var scan = BatchScanner.Scan(paths, FakeWorker.FakeCatalog.Create(), new ConversionLimits { MaxBatchFiles = 2 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ErrorCode.Count, scan.Error);
+        Assert.Equal(4, looked); // two within the limit, the one that passes it, the one at which the walk stops
+    }
+
+    private sealed class Counted(string[] paths, Action looked) : IReadOnlyList<string>
+    {
+        public int Count => paths.Length;
+
+        public string this[int index] => paths[index];
+
+        public IEnumerator<string> GetEnumerator()
+        {
+            foreach (var path in paths)
+            {
+                looked();
+                yield return path;
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     private static BatchItem Item(BatchScan scan, string name) => Assert.Single(scan.Items, i => Path.GetFileName(i.Path) == name);
 
     [Theory]

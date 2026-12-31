@@ -67,6 +67,11 @@ public static class BatchScanner
         foreach (var path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (walk.TooMany)
+            {
+                break; // no header is read past the limit
+            }
+
             string full;
             try
             {

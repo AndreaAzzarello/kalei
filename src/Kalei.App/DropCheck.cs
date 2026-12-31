@@ -8,8 +8,27 @@ namespace Kalei.App;
 /// <param name="Path">The local path of the one file to take; null unless the drag is one file and is accepted.</param>
 /// <param name="RefusalKey">The text key of the reason, when the drag is refused with a message; null when it is accepted or silently ignored.</param>
 /// <param name="Batch">The local paths of several files or of folders (ticket 14b); null for one file and for a drag that is not taken.</param>
-public sealed record DropCheck(string? Path, string? RefusalKey, IReadOnlyList<string>? Batch = null)
+/// <param name="HasFolder">The Batch holds a folder: nothing is looked for while it is in the air.</param>
+public sealed record DropCheck(string? Path, string? RefusalKey, IReadOnlyList<string>? Batch = null, bool HasFolder = false)
 {
+    // Offline, RecallOnOpen and RecallOnDataAccess: reading such a file would download it. .NET names only the first.
+    private const FileAttributes Cloud = FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
+
+    public static bool IsCloudOnly(FileAttributes attributes) => (attributes & Cloud) != 0;
+
+    /// <summary>A look at the attributes, not at the content. False if they cannot be read: the file then fails as any other.</summary>
+    public static bool IsCloudOnly(string path)
+    {
+        try
+        {
+            return IsCloudOnly(File.GetAttributes(path));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
     public bool Accepted => Path is not null || Batch is not null;
 
     public static readonly DropCheck Ignored = new(null, null);
@@ -29,7 +48,7 @@ public sealed record DropCheck(string? Path, string? RefusalKey, IReadOnlyList<s
         if (items.Length > 1 || items[0] is IStorageFolder)
         {
             List<string> paths = [.. items.Select(i => i.TryGetLocalPath()).Where(p => !string.IsNullOrEmpty(p)).Select(p => p!)];
-            return paths.Count > 0 ? new(null, null, paths) : Ignored;
+            return paths.Count > 0 ? new(null, null, paths, items.Any(i => i is IStorageFolder)) : Ignored;
         }
 
         if (items[0].TryGetLocalPath() is not { Length: > 0 } path)

@@ -37,6 +37,8 @@ public sealed class DropCheckTests
         Assert.True(many.Accepted);
         Assert.Null(many.Path);
         Assert.Null(many.RefusalKey); // a shortcut among others is a skipped row, not a refusal
+        Assert.True(many.HasFolder);
+        Assert.False(DropCheck.Of(FakeStorage.Drag(one, await FakeStorage.FileAsync(window, b))).HasFolder);
         Assert.Equal([a, b, folder], many.Batch!.Select(p => Path.TrimEndingDirectorySeparator(p)).ToArray());
 
         var alone = DropCheck.Of(FakeStorage.Drag(await FakeStorage.FolderAsync(window, folder)));
@@ -53,6 +55,15 @@ public sealed class DropCheckTests
         Assert.Equal("drop.refused.shortcut", check.RefusalKey);
         Assert.False(check.Accepted);
     });
+
+    [Theory]
+    [InlineData(0x1000, true)] // Offline
+    [InlineData(0x40000, true)] // RecallOnOpen
+    [InlineData(0x400000, true)] // RecallOnDataAccess
+    [InlineData(0x20, false)] // Archive
+    [InlineData(0x400, false)] // ReparsePoint alone: a link, or a cloud file already here
+    public void A_file_kept_only_in_the_cloud_is_known_by_its_attributes(int attributes, bool cloud) =>
+        Assert.Equal(cloud, DropCheck.IsCloudOnly((FileAttributes)attributes));
 
     [Fact]
     public void Text_and_a_drag_with_no_file_format_are_ignored_without_a_message()

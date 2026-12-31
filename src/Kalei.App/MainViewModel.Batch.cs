@@ -4,6 +4,9 @@ using Kalei.Core.Ipc;
 
 namespace Kalei.App;
 
+/// <summary>What the search for the files of a Batch found.</summary>
+internal sealed record BatchFound(BatchScan Scan, BatchRow[] Rows, IReadOnlyList<string> Offer, string Category);
+
 /// <summary>
 /// The Batch (ticket 14b, app-flow state 9): several files or folders, one row each, one target. It uses the states of the single file
 /// (<see cref="MainState.TargetChosen"/> also after a run, so that the target can be changed and run again) with <see cref="IsBatch"/> on.
@@ -96,17 +99,51 @@ public sealed partial class MainViewModel
         : _cancelled > 0 ? EdgeSignal.None
         : EdgeSignal.Done;
 
+    internal int MaxBatchFiles => Math.Min(_limits.MaxBatchFiles, ConversionLimits.HardMaxBatchFiles);
+
+    /// <summary>The files, their rows and what they can all become: headers only, off the UI thread. Null while Kalei cannot convert.</summary>
+    internal async Task<BatchFound?> FindBatchAsync(IReadOnlyList<string> paths, CancellationToken token)
+    {
+        var start = await ready.WaitAsync(token).ConfigureAwait(true);
+        if (start.Catalog is not { } catalog || !start.SandboxReady)
+        {
+            return null;
+        }
+
+        return await Task.Run(
+            () =>
+            {
+                var scan = BatchScanner.Scan(paths, catalog, _limits, token);
+                var rows = scan.Items.Select(i => new BatchRow(i)).ToArray();
+                foreach (var row in rows)
+                {
+                    Describe(row, new BatchOutcome(row.Item.Skip is null ? BatchStatus.Queued : BatchStatus.Skipped) { Skip = row.Item.Skip }, "");
+                }
+
+                var categories = scan.Items.Where(i => i.Skip is null).Select(i => i.Category).Distinct().ToList();
+                return new BatchFound(scan, rows, BatchRunner.Offer(scan.Items), categories.Count == 1 ? categories[0] : "other");
+            },
+            token).ConfigureAwait(true);
+    }
+
     /// <summary>Several files or folders, dropped or chosen. A newer drop or Remove ends the search for the files.</summary>
-    public async Task LoadBatchAsync(IReadOnlyList<string> paths)
+    public Task LoadBatchAsync(IReadOnlyList<string> paths) => LoadBatchAsync(paths, null, null);
+
+    /// <param name="search">The search a drag already started (its result, null if it did not look): it is not made twice.</param>
+    /// <param name="cancel">The source of that search: it is this method's from here on.</param>
+    internal async Task LoadBatchAsync(IReadOnlyList<string> paths, Task<BatchFound?>? search, CancellationTokenSource? cancel)
     {
         if (IsBusy)
         {
+            cancel?.Cancel();
+            cancel?.Dispose();
             return;
         }
 
-        Reset();
+        // A search already done brings its Category at once: going through "other" would flash the accent of the drag.
+        Reset(keepCategory: search is { IsCompletedSuccessfully: true, Result: not null });
         DropMessage = null;
-        var mine = _current = new CancellationTokenSource();
+        var mine = _current = cancel ?? new CancellationTokenSource();
         var token = mine.Token;
         var start = await ready.ConfigureAwait(true);
         if (token.IsCancellationRequested || IsBusy)
@@ -114,7 +151,7 @@ public sealed partial class MainViewModel
             return;
         }
 
-        if (start.Catalog is not { } catalog || !start.SandboxReady)
+        if (start.Catalog is null || !start.SandboxReady)
         {
             DropMessage = text[start.Catalog is null ? "startup.modules" : "startup.sandbox"];
             return;
@@ -124,24 +161,11 @@ public sealed partial class MainViewModel
         Message = text["drop.analysing"];
         State = MainState.FileDropped;
 
-        BatchScan scan;
-        BatchRow[] rows;
-        IReadOnlyList<string> offer;
+        BatchFound found;
         try
         {
-            (scan, rows, offer) = await Task.Run(
-                () =>
-                {
-                    var found = BatchScanner.Scan(paths, catalog, _limits, token);
-                    var lines = found.Items.Select(i => new BatchRow(i)).ToArray();
-                    foreach (var row in lines)
-                    {
-                        Describe(row, new BatchOutcome(row.Item.Skip is null ? BatchStatus.Queued : BatchStatus.Skipped) { Skip = row.Item.Skip }, "");
-                    }
-
-                    return (found, lines, BatchRunner.Offer(found.Items));
-                },
-                token).ConfigureAwait(true);
+            var looked = search is null ? null : await search.ConfigureAwait(true);
+            found = looked ?? (await FindBatchAsync(paths, token).ConfigureAwait(true))!; // ready and able to convert: checked above
         }
         catch (OperationCanceledException)
         {
@@ -163,20 +187,18 @@ public sealed partial class MainViewModel
             return;
         }
 
+        var (scan, rows, offer, category) = found;
         if (scan.Error is not null || scan.Items.Count == 0)
         {
             Reset();
-            DropMessage = scan.Error is null
-                ? text["batch.empty"]
-                : text.Format("batch.toomany", Math.Min(_limits.MaxBatchFiles, ConversionLimits.HardMaxBatchFiles));
+            DropMessage = scan.Error is null ? text["batch.empty"] : text.Format("batch.toomany", MaxBatchFiles);
             return;
         }
 
         _ready = true;
         _items = scan.Items;
         Rows = rows;
-        var categories = scan.Items.Where(i => i.Skip is null).Select(i => i.Category).Distinct().ToList();
-        Category = categories.Count == 1 ? categories[0] : "other";
+        Category = category;
         Message = offer.Count > 0 ? null
             : text[scan.Items.Any(i => i.Skip is null) ? "batch.nocommon" : "batch.nothing"];
         foreach (var format in offer)

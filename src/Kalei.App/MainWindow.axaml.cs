@@ -64,6 +64,9 @@ public sealed partial class MainWindow : Window
                     // The free room goes to the list in a Batch, to the card and its actions otherwise.
                     Grid.SetRow(Scroller, viewModel.IsBatch ? 2 : 1);
                     Grid.SetRowSpan(Scroller, viewModel.IsBatch ? 1 : 2);
+                    var cancels = viewModel.IsBatch ? viewModel.CancelLabel : text["progress.cancel"];
+                    AutomationProperties.SetName(CancelRing, cancels);
+                    ToolTip.SetTip(CancelRing, cancels);
                     break;
                 case nameof(MainViewModel.State):
                     OnStateChanged(viewModel.State);
@@ -288,6 +291,11 @@ public sealed partial class MainWindow : Window
         if (e.Cancel || Model is not { } model)
         {
             return;
+        }
+
+        if (_drag is not null)
+        {
+            End(); // files still in the air: their search stops here
         }
 
         if (!_stopped)
