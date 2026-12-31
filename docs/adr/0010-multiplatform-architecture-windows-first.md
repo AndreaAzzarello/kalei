@@ -8,6 +8,7 @@ Kalei's architecture is multiplatform from day one: **the Core contains no opera
 - `ISandboxLauncher`: starts a Worker in the OS sandbox with memory/time limits and handles (S1, S5).
 - `IPlatformImageCodec`: system image decoders (WIC on Windows, ImageIO on macOS, libheif where present on Linux).
 - `IGlobalPointerHook`: the global gesture of the 1.2 Donut (S11).
+- `IExplorerShortcut`, `IShellSelection`, `ISignInStart`: the File Explorer shortcut, the file manager's selection and start at sign-in (1.1, [ADR 0011](0011-resident-app-for-the-file-explorer-shortcut.md)).
 - `IPlatformPaths`: data, log, temporary and settings folders.
 - `IShellIntegration`: file-manager context menu (1.1).
 - `IFileOrigin`: origin mark of a file (Mark of the Web, quarantine), S12.

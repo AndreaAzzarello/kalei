@@ -123,6 +123,11 @@ Targets are taken from the [matrix](conversion-matrix.md) with the Source Format
 
 Mixed files: only the Formats that every file can be converted to or already is. The back Face and its rotation arrive with the larger Modules (audio, video).
 
+## Shortcut Donut and progress window (from 1.1)
+- Popup at the cursor: the same ring and measures, with one line below (count and Category). The focused Slice takes the accent and the 2 px focus ring. The accent is local to the popup and never recolours the main window.
+- Progress window: surface with the `outline` border, bottom right of the work area, the [progress ring](#progress-ring) with the count in words.
+- Notification-area icon: the app icon. Motion, themes and high contrast follow the rules above.
+
 ## App icon contrast (fix, 2026-11-10)
 Problem: the first container `#4B3FD1` had 2.27:1 on a dark taskbar, under WCAG 1.4.11 (3:1). The `.ico` cannot follow the theme, so **one** container colour must work on both. Taskbar colours used are **assumptions, not measurements** (Windows 11 taskbars are translucent and depend on wallpaper and accent): dark `#202020`, light `#F3F3F3`, plus a sweep dark `#101010`–`#2B2B2B` and light `#E6E6E6`–`#FFFFFF`.
 
