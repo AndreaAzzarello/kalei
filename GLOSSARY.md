@@ -101,7 +101,7 @@ A `.kmod` file containing an **Optional module**, installable online or offline.
 _Avoid_: Bundle, archive
 
 **Platform adapter**:
-An interface in the **Core** with one implementation per operating system (sandbox launcher, system image codec, global pointer hook, paths, shell integration, file origin, installer layout). The **Core** never calls an OS API directly.
+An interface in the **Core** with one implementation per operating system (sandbox launcher, system image codec, global pointer hook, paths, shell integration, shortcut and selection, start at sign-in, file origin, installer layout). The **Core** never calls an OS API directly.
 _Avoid_: Driver, plugin
 
 **Capability table**:
@@ -115,7 +115,7 @@ _Avoid_: Network test, ping, connectivity check
 ### Donut
 
 **Donut**:
-The ring of **Slices** that opens at the cursor while files are dragged; dropping on a **Slice** starts the **Conversion** without opening a window.
+The ring of **Slices** that opens at the cursor while files are dragged, or (from 1.1) when the **File Explorer shortcut** is pressed; choosing a **Slice** starts the **Conversion** without opening the main window.
 _Avoid_: Radial menu, wheel, pie
 
 **Slice**:
@@ -129,6 +129,14 @@ _Avoid_: Page, mode
 **In-app Donut**:
 The **Donut** shown inside Kalei's own window when files are dragged over it.
 _Avoid_: Local donut
+
+**Shortcut Donut**:
+The **Donut** shown in a popup at the cursor when the **File Explorer shortcut** is pressed on a selection (from 1.1); it takes the focus. Italian: "Donut da scorciatoia".
+_Avoid_: Popup menu
+
+**File Explorer shortcut**:
+The opt-in key combination that opens the **Shortcut Donut** while File Explorer or the desktop is in front. Italian: "Scorciatoia in Esplora file". Not a link file (`.lnk`, `.url`).
+_Avoid_: Hotkey (in the UI)
 
 **Global Donut**:
 The **Donut** shown at the cursor anywhere on screen, opened by the **Sentinel**; opt-in, only where the OS allows it (not on Wayland).
@@ -165,6 +173,6 @@ _Avoid_: Centre button
 - A **Batch** contains one or more **Conversions**.
 - Each **Conversion**, **Probe** or **Preview** runs in exactly one **Worker**, which serves one **Module** at a time, chosen from the **Format** pair; a **Worker executable** may host several **Modules**.
 - A **Module** wraps one or more **Engines** and declares which **Format** pairs it supports; the **Conversion matrix** is the union of those declarations.
-- A **Donut** has one or two **Faces** (the back exists only when there are more targets than fit on the front, never in 1.0), each a ring of **Slices**; the same **Donut** component is hosted in-app (1.0) or globally (1.2).
+- A **Donut** has one or two **Faces** (the back exists only when there are more targets than fit on the front, never in 1.0), each a ring of **Slices**; the same **Donut** component is hosted in-app (1.0), by the shortcut popup (1.1) or globally (1.2).
 - The **Sentinel** only exists for the **Global Donut**; the **In-app Donut** needs no extra process.
 - The **Broker** is the only component that touches **Source files** and **Output files**; a **Worker** receives handles, never paths.

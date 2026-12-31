@@ -28,7 +28,7 @@ Run through the Bash tool without full paths: `dotnet build -warnaserror`, `dotn
 The only place they are written is [docs/architecture.md](docs/architecture.md#security-requirements-normative-the-only-place-they-are-written) (S1–S12). Do not copy their text elsewhere; use this checklist:
 - S1 one Worker per Conversion · S2 limits and bomb protection · S3 type from content, Core reads headers only, parsers run in Workers · S4 safe output names, no overwrite, Source untouched
 - S5 **release gate**: no network for Workers, proved per OS (otherwise the promise is removed for that OS) · S6 no automatic update or check · S7 temp files only in Kalei's folder (two declared exceptions) · S8 module integrity (from 1.1)
-- S9 safe parsers and writers (XML, YAML, HTML, CSV, XLSX) · S10 logs without paths · S11 mouse-only hook (1.2) · S12 browser drops, no link downloads, origin mark without URLs
+- S9 safe parsers and writers (XML, YAML, HTML, CSV, XLSX) · S10 logs without paths · S11 no keyboard hook (shortcut 1.1, mouse-only gesture 1.2) · S12 browser drops, no link downloads, origin mark without URLs
 Zero telemetry.
 
 ## Rules

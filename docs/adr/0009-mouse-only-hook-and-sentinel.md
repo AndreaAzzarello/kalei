@@ -17,3 +17,4 @@ Status is *proposed* until the feasibility spike measures ([ticket-0.md](../tick
 
 - 1.2 requires a signed build (SignPath Foundation or equivalent, eligibility not yet verified).
 - The in-app Donut (1.0) is unaffected: no hook, no Sentinel.
+- "The full Avalonia app is not kept in memory" is about the global gesture. From 1.1 the App may be resident for the File Explorer shortcut ([ADR 0011](0011-resident-app-for-the-file-explorer-shortcut.md)); ticket 34 then checks whether a Sentinel is still worth it.

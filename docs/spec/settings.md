@@ -4,7 +4,7 @@ Part of the [1.0 spec](1.0-windows.md). Terms: [GLOSSARY](../../GLOSSARY.md). Lo
 
 ## Where data lives
 - **Installed**: the per-user data folder of the paths adapter (on Windows `%LOCALAPPDATA%\Kalei`), holding `settings.json`, the `logs` folder, the journal and the temporary folder (S7).
-- **Portable ZIP**: if a marker file named `kalei.portable` sits next to the executable, the same items live in a `data` folder next to the executable instead. Nothing else is written, except what the sandbox set-up needs (the AppContainer profile and the folder access, set at first run; the app has a clean-up command that removes them, see the [release pipeline](release-pipeline.md#sandbox-set-up-at-install-time)). Kalei needs a writable data folder for the journal and the temporary folder (S7): if it is not writable, Kalei says so and does not convert.
+- **Portable ZIP**: if a marker file named `kalei.portable` sits next to the executable, the same items live in a `data` folder next to the executable instead. Nothing else is written (start with Windows, from 1.1, is therefore not offered), except what the sandbox set-up needs (the AppContainer profile and the folder access, set at first run; the app has a clean-up command that removes them, see the [release pipeline](release-pipeline.md#sandbox-set-up-at-install-time)). Kalei needs a writable data folder for the journal and the temporary folder (S7): if it is not writable, Kalei says so and does not convert.
 
 ## `settings.json`
 One JSON file, written atomically (write to a temporary name in the same folder, flush, rename over the old file). Contents:
@@ -18,8 +18,10 @@ One JSON file, written atomically (write to a temporary name in the same folder,
 | `outputFolder` | `mode`: `nextToSource` or `chosen`; `path` when chosen | `nextToSource` |
 | `nameClash` | `rename`, `ask` ("Apply to all" in the dialog covers the current Batch only and does not change this setting) | `rename` |
 | `limits` | only the values the user changed (see Limits below) | none |
+| `shortcut` (1.1) | `enabled`: true / false; `keys`: `ctrlShiftK`, `ctrlShiftY`, `ctrlShiftSpace`; `closeExplained`: true / false | false, `ctrlShiftK`, false |
 
 Rules:
+- **Start with Windows** (1.1, installed build) is not stored here: the `HKCU` `Run` value is the only record.
 - **Per-Conversion Options** (quality, size, metadata, CSV choices) are not saved between runs in 1.0: the Advanced panel starts from the defaults of the spec and remembers the last values only while the app runs.
 - **Unknown keys are kept** when the file is rewritten, so a newer version's settings survive a downgrade.
 - **Migration**: when `version` is lower than the app's, the app migrates step by step and rewrites the file; a higher version is read as far as understood and never lowered.

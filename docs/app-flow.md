@@ -1,6 +1,6 @@
 # Kalei — App flow
 
-One window. The **Drop zone** is the centre of every state. Terms: see [GLOSSARY.md](../GLOSSARY.md).
+One main window (from 1.1 the [File Explorer shortcut](#from-11-file-explorer-shortcut) adds two small ones). The **Drop zone** is the centre of every state of the main window. Terms: see [GLOSSARY.md](../GLOSSARY.md).
 
 ## States
 
@@ -28,7 +28,23 @@ One window. The **Drop zone** is the centre of every state. Terms: see [GLOSSARY
 | D5 | **Mixed files** | Donut offers only the Formats that every file can be converted to or already is (those files are skipped); with none, the Donut does not open and the Batch state (9) shows the "separate groups" message. | As in 9. |
 | D6 | **Refused drag** (a shortcut alone, a Conversion in progress) | No Donut; one line under the cursor says why. At the end of the drag (release, Esc or out of the window) the same sentence is shown in the window and announced by a screen reader; it goes at the next drag or the next change of state. State and card do not change. | Drop another file. |
 
-Keyboard and screen-reader users reach the same Format list in the main window (state 2) and, from 1.1, in the Explorer menu. When Kalei's "Colour transition" is off or Windows "Reduce animations" is on, colour changes are instant (the stricter setting wins). The Donut honours Windows "Reduce animations" and Kalei's "Colour transition" switch (the hub dot changes colour instantly when off).
+Keyboard and screen-reader users reach the same Format list in the main window (state 2) and, from 1.1, in the Explorer menu; the Shortcut Donut takes the focus and is operable itself (K2). When Kalei's "Colour transition" is off or Windows "Reduce animations" is on, colour changes are instant (the stricter setting wins). The Donut honours Windows "Reduce animations" and Kalei's "Colour transition" switch (the hub dot changes colour instantly when off).
+
+## From 1.1: File Explorer shortcut
+Off by default ([ADR 0011](adr/0011-resident-app-for-the-file-explorer-shortcut.md)). The combination (Ctrl+Shift+K; or Ctrl+Shift+Y, Ctrl+Shift+Space) works only while File Explorer or the desktop is in front.
+
+| # | State | User sees | User can |
+|---|---|---|---|
+| K1 | **Analysing** | A popup at the cursor with the Hub, "Analysing…". | Esc (stops the search). |
+| K2 | **Choose** | The Shortcut Donut with the Formats every file can be converted to or already is; below it the count ("12 files, 1 skipped") and the Category. | Arrows, Enter or Space, 1–8, click; Esc or a click elsewhere closes. The focus returns to the previous window. |
+| K3 | **Message** | One sentence in the popup: nothing selected, items with no file-system path, a shortcut file alone, no common Format, above the Batch limit, a Conversion already running (nothing is queued), File Explorer not answering, the tab cannot be told apart, an elevated File Explorer window, a name being edited. With a file or folder kept only in the cloud: no Donut, and **Open in Kalei (downloads the files)**: with a Conversion running in the main window it says so and downloads nothing; otherwise the click replaces the card there. | Close; Open in Kalei. |
+| K4 | **Converting** | A small non-activating window, bottom right of the same screen: progress ring, "12 of 40", Cancel (also in the notification-area menu). With "ask every time", the Name clash dialog (state 10) belongs to it. | Cancel. |
+| K5 | **Result** | Converted, failed and skipped counts, error messages from the catalogue, Show in folder and, with a failed or skipped row, **Details**. It closes by itself only with no failure and no skip, and never while it has the focus. | Show in folder, Details, close. |
+| K6 | **Details** | The same window expands to the failed and skipped rows with their reasons (the rows of the Batch state, 9) and **Retry (N)** for the failed and cancelled ones. | Retry, Show in folder, close. |
+
+Folders are accepted. Only here (not for a drop or "Choose files"), attributes are checked before a file is read or a folder is listed, so nothing kept only in the cloud is downloaded before "Open in Kalei". Output folder and name clash follow Settings.
+
+**Resident behaviour.** While the shortcut is on, closing the main window hides it (said once) and the notification-area menu offers Open Kalei, Settings, Cancel conversion and Exit; Exit stops the Workers and removes partial files.
 
 ## Window edge
 The window edge ([design brief](design-brief.md#window-edge)) follows the states: accent while dragging (D1), accent with check and "Converted" in Done (state 7), error colour with icon and message in Error and in a Batch with failures ("N failed"). A Batch with no failure ends with the accent edge, also when every file was skipped; a cancelled one with no failure has no edge. It is cleared by the next action.
@@ -45,7 +61,7 @@ Not in 1.0. States added with the first Optional module ([PRD](PRD.md#release-or
 Empty → (drop) → File dropped (or Batch if several files/a folder) → (Convert) → Converting → Done | Error. While the Worker stops after Cancel the state is **Cancelling** ("Stopping…", Cancel disabled); it ends on the card, never in Error, also when the Core had to kill the Worker. Done returns to Empty via "Convert another". Error returns to the card via "Dismiss" (the chosen Format stays chosen, the focus goes to the Format list); Retry converts again. Before every Convert the Source is looked at again (exists, size, last write, Format): if it changed or is gone, the window returns to Empty with the message "The file changed or was moved. Drop it again."
 
 ## Settings (single page)
-Language (System/English/Italiano), Theme (System/Light/Dark), Colour transition on/off, Output folder (next to source / chosen), Name clash behaviour (rename / ask), Limits (the editable limits; per-Conversion Options stay in the Advanced panel of a Conversion), Installed modules (from 1.1: size, uninstall), Open log folder, Open Releases page (opens the project's GitHub Releases page in the browser; the only manual network-related action), About and licenses. *From 1.2 only (not shown in 1.0):* Global Donut (off by default), modifier key, start at sign-in (off by default); enabling the Global Donut explains the resident Sentinel and the mouse-only hook before turning it on.
+Language (System/English/Italiano), Theme (System/Light/Dark), Colour transition on/off, Output folder (next to source / chosen), Name clash behaviour (rename / ask), Limits (the editable limits; per-Conversion Options stay in the Advanced panel of a Conversion), Installed modules (from 1.1: size, uninstall), Open log folder, Open Releases page (opens the project's GitHub Releases page in the browser; the only manual network-related action), About and licenses. *From 1.1 only:* File Explorer shortcut (off by default), its combination (one of three; a taken one is said here and in the notification-area menu, never replaced silently), start with Windows (off by default, not in the portable build). *From 1.2 only:* Global Donut (off by default), modifier key; enabling the Global Donut explains the resident Sentinel and the mouse-only hook before turning it on.
 
 ## Accessibility
 Full keyboard operation; visible focus; screen-reader names for the Drop zone, states and progress; colour is never the only signal (Category name and icon always shown); WCAG AA contrast in both themes; respects Windows "Reduce animations".

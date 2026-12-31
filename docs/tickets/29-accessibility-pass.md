@@ -21,3 +21,6 @@ Everything works without a mouse and with a screen reader, in both themes and wi
 5. In a Windows high-contrast theme every state is checked against a checklist: focus visible, borders visible, text readable, no information carried by colour alone.
 6. With protanopia and deuteranopia simulated, the Category states remain distinguishable by name and icon.
 7. The window edge is never the only signal: the screen reader announces Done, Error and "N failed" (checked with Narrator), and the edge has at least 3:1 contrast against the background in both themes and in a high-contrast theme (measured).
+
+## Note (2026-12-31)
+"The Donut cannot take focus" is about the In-app Donut. The 1.1 Shortcut Donut does, and is checked in tickets [45](45-shortcut-donut-popup.md) and [46](46-shortcut-progress-and-results.md), not here.

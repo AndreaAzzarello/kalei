@@ -21,3 +21,6 @@ The user's choices (language, theme, colour transition, output folder, name clas
 
 ## Note from ticket 15 (2026-12-22)
 The name clash mode already exists in the window: `MainViewModel.AskOnClash` (false = rename, true = ask), set today only by the start argument `--ask-on-conflict`. Connect the Settings selector ("rename" / "ask", setting `nameClash`) to that property and keep the argument or remove it with a test. The chosen Output folder is `MainViewModel.OutputFolder` (null = next to the source file), changed by `ChooseOutputFolder` and `UseSourceFolder`; load it at start and save it on change. Both live in memory only until this ticket.
+
+## Note (2026-12-31)
+From 1.1 the same settings page gets the File Explorer shortcut controls (ticket [47](47-shortcut-settings-and-start-with-windows.md)), and ticket [46](46-shortcut-progress-and-results.md) reads Output folder and name clash. Nothing to add here.

@@ -1,13 +1,13 @@
 # Tickets for Kalei 1.0 (Windows)
 
-Local tickets, written as vertical slices (each one delivers something that can be run or checked end to end) from the [1.0 spec](../spec/1.0-windows.md). They are published as GitHub issues #1–#44 (the first number in each row is the file, the second the issue; the issue carries the same text with real issue numbers in "Blocked by"). The files stay as the source for the text. There are 50 tickets: 01–39 (40 is the first 1.1 ticket, issue #68, not blocking 1.0) with a few split into a and b, 07c added after the sandbox spike, 03c (issue #56) after the reference-VM results and 03d (issue #58) after the W7 decision.
+Local tickets, written as vertical slices (each one delivers something that can be run or checked end to end) from the [1.0 spec](../spec/1.0-windows.md). They are published as GitHub issues #1–#44 (the first number in each row is the file, the second the issue; the issue carries the same text with real issue numbers in "Blocked by"). The files stay as the source for the text. There are 57 tickets: 01–39 and 41 (40 and 42–47 are 1.1 tickets, not blocking 1.0) with a few split into a and b, 07c added after the sandbox spike, 03c (issue #56) after the reference-VM results and 03d (issue #58) after the W7 decision.
 
 **Words used here**: "owner" is the owner of the repository; "agent" is an AI coding agent; WIC is the Windows Imaging Component; AOT is ahead-of-time compilation; n.v. is "not verified" (see the [TRD](../TRD.md)); "Ticket 0" in the other documents means the [feasibility spike document](../ticket-0.md) and the spike tickets that carry out its proofs (01–04 for Windows, 35 Linux, 36 macOS, 34 global gesture). "Main reference machine" is the Hyper-V Windows 10 VM and "Windows 11 PC" is the owner's desktop PC ([reference machines](../ticket-0.md#reference-machines)).
 
 **Status**: `ready-for-agent` can be done by an agent alone; `needs-owner-hardware` needs the owner's virtual machines or devices. A ticket with a **Manual check** line has acceptance criteria that a person must look at; the rest is automatic.
 **Size**: S = one context window, M = about two, L = three or more (split at the start if needed).
 **Rules**: the security requirements of [architecture](../architecture.md#security-requirements-normative-the-only-place-they-are-written), in short:
-S1 one Worker per Conversion · S2 limits and bomb protection · S3 type from content, Core reads headers only, parsers run in Workers · S4 safe output names, no overwrite, Source untouched · S5 no network for Workers (release gate) · S6 no automatic update or check · S7 temporary files only in Kalei's folder · S8 module integrity · S9 safe parsers and writers · S10 logs without paths · S11 mouse-only hook · S12 browser drops.
+S1 one Worker per Conversion · S2 limits and bomb protection · S3 type from content, Core reads headers only, parsers run in Workers · S4 safe output names, no overwrite, Source untouched · S5 no network for Workers (release gate) · S6 no automatic update or check · S7 temporary files only in Kalei's folder · S8 module integrity · S9 safe parsers and writers · S10 logs without paths · S11 no keyboard hook (shortcut 1.1, mouse-only gesture 1.2) · S12 browser drops.
 
 Starting points (nothing blocks them): [01](01-sandbox-spike.md), [02](02-image-engine-content.md), [03a](03a-build-spike.md), [03b](03b-licence-and-signing-checks.md), [03c](03c-w7-cold-start-breakdown.md), [03d](03d-software-rendering-vs-gpu.md), [04](04-in-app-donut-spike.md), [35](35-linux-spike.md), [36](36-macos-spike.md).
 Longest chain of dependencies: [03a](03a-build-spike.md) → [05](05-solution-skeleton.md) → [07a](07a-ipc-protocol-and-worker-host.md) → [07b](07b-windows-sandbox-launcher.md) → [09a](09a-images-module-core.md) → [10a](10a-main-window-file-card.md) → [10b](10b-main-window-convert.md) → [15](15-name-clash-and-output-folder.md) → [14a](14a-batch-engine.md) → [14b](14b-batch-window.md) → [25](25-localisation-and-error-catalogue.md) → [33](33-final-verification.md). Tickets 34, 35 and 36 do not block 1.0.
@@ -86,6 +86,12 @@ Longest chain of dependencies: [03a](03a-build-spike.md) → [05](05-solution-sk
 | # | Title | Blocked by | Size | Rules | Status | Manual check |
 |---|---|---|---|---|---|---|
 | [40](40-space-preview.md) · [#68](https://github.com/AndreaAzzarello/kalei/issues/68) | Space preview (1.1): larger view of the preview already held | 13, 14b | S | S2, S3 | ready-for-agent | – |
+| [42](42-shortcut-spike.md) · [#93](https://github.com/AndreaAzzarello/kalei/issues/93) | Spike (1.1): File Explorer shortcut | 14b | S | S10, S11 | needs-owner-hardware | yes |
+| [43](43-resident-lifecycle.md) · [#94](https://github.com/AndreaAzzarello/kalei/issues/94) | Resident App: single instance, notification area, Exit | 42 | M | S1, S7 | ready-for-agent | yes |
+| [44](44-shortcut-and-selection.md) · [#95](https://github.com/AndreaAzzarello/kalei/issues/95) | Shortcut and File Explorer selection | 43 | M | S3, S10, S11 | ready-for-agent | yes |
+| [45](45-shortcut-donut-popup.md) · [#96](https://github.com/AndreaAzzarello/kalei/issues/96) | Shortcut Donut popup | 44 | M | S3 | ready-for-agent | yes |
+| [46](46-shortcut-progress-and-results.md) · [#97](https://github.com/AndreaAzzarello/kalei/issues/97) | Shortcut: progress, results and name clashes | 45, 24 | M | S4, S10 | ready-for-agent | yes |
+| [47](47-shortcut-settings-and-start-with-windows.md) · [#98](https://github.com/AndreaAzzarello/kalei/issues/98) | Shortcut settings and start with Windows | 46, 24 | S | S6, S10 | ready-for-agent | yes |
 
 ## Traceability: user story to tickets
 Every one of the 65 [user stories](../spec/1.0-windows.md#user-stories) is delivered by at least one ticket.

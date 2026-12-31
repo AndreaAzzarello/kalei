@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-31 — File Explorer shortcut: design (1.1)
+- Owner decisions: resident App only on opt-in; release 1.1 before the context menu; no signing required; Ctrl+Shift+K only while Explorer or the desktop is in front.
+- ADR 0011, tickets 42–47, PRD, app-flow, design brief, architecture (S11), glossary and settings spec updated. No code.
+- Owner decision: Details expands the shortcut's progress window (failed and skipped rows, Retry); no second main window.
+- Not verified: everything the spike (ticket 42) measures.
+
 ## 2026-12-31 — Ticket 14b, PR 2: after the review
 - Test that the scan stops looking at dropped files past the Batch limit; an unused variable removed.
 - Published App from clean artifacts: three files converted through "Choose files". A scripted drag did not reach the window: the real drag is left to the manual test.

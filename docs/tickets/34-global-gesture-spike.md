@@ -20,3 +20,6 @@ Find out whether the global Donut and the Donut's back Face are feasible and acc
 6. L5: the global hook works on X11 and is clearly unavailable on Wayland (Ubuntu and Fedora VMs); M4: an event tap with Input Monitoring works on the Mac mini and the need to grant it again after an ad-hoc rebuild is recorded.
 7. Decide whether the Window edge signal (design brief) is also shown at the screen edge by the global overlay (idea, not a requirement).
 8. Antivirus behaviour of the Sentinel is recorded (Microsoft Defender and one other free antivirus). Results go in HISTORY and ADR 0009 is updated.
+
+## Note (2026-12-31)
+From 1.1 the App may already be resident ([ADR 0011](../adr/0011-resident-app-for-the-file-explorer-shortcut.md)): record whether a separate Sentinel is still worth it.
