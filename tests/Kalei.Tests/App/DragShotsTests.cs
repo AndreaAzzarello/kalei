@@ -20,9 +20,9 @@ namespace Kalei.Tests.App;
 /// </summary>
 public sealed class DragShotsTests
 {
-    private static void Save(Window window, string folder, string name)
+    private static void Save(Window window, string folder, string name, double scale = 1)
     {
-        var target = new RenderTargetBitmap(new PixelSize((int)window.Width, (int)window.Height), new Vector(96, 96));
+        var target = new RenderTargetBitmap(new PixelSize((int)(window.Width * scale), (int)(window.Height * scale)), new Vector(96 * scale, 96 * scale));
         target.Render(window);
         target.Save(Path.Combine(folder, name + ".png"));
     }
@@ -83,10 +83,28 @@ public sealed class DragShotsTests
 
                 // A refused drag.
                 var (refused, _) = await WindowFixture.OpenAsync(560, 640, language, null, dark, false, null, null, null, WindowFixture.Plain());
-                var two = FakeStorage.Drag(await FakeStorage.FileAsync(refused, file), await FakeStorage.FileAsync(refused, file));
-                Send(refused, RawDragEventType.DragEnter, new Point(280, 340), two);
+                var shortcut = Path.Combine(Path.GetDirectoryName(file)!, "holiday.lnk");
+                File.Copy(file, shortcut, overwrite: true);
+                Send(refused, RawDragEventType.DragEnter, new Point(280, 340), FakeStorage.Drag(await FakeStorage.FileAsync(refused, shortcut)));
                 Save(refused, folder, tag + "-refused");
                 refused.Close();
+                ((SolidColorBrush)Application.Current!.Resources["AccentBrush"]!).Color = accent;
+
+                // Ticket 14b: several files, the Donut with a Slice hot at 100% and 200%, in the smallest window.
+                var (batch, _) = await WindowFixture.OpenAsync(480, 440, language, null, dark, false, null, null, null, WindowFixture.Plain());
+                var other = Path.Combine(Path.GetDirectoryName(file)!, "beach.jpg");
+                File.Copy(Samples.Path("jpg/valid.jpg"), other, overwrite: true);
+                var several = FakeStorage.Drag(await FakeStorage.FileAsync(batch, file), await FakeStorage.FileAsync(batch, other));
+                Send(batch, RawDragEventType.DragEnter, new Point(240, 220), several);
+                await batch.Reading;
+                Dispatcher.UIThread.RunJobs();
+                batch.UpdateLayout();
+                var ring = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(batch).OfType<DonutView>().First();
+                Send(batch, RawDragEventType.DragOver, ring.TranslatePoint(DonutViewTests.Middle(ring.Face!, 0, 86), batch)!.Value, several);
+                var name = $"14b-{language}-{(dark ? "dark" : "light")}-donut";
+                Save(batch, folder, name);
+                Save(batch, folder, name + "-200", 2);
+                batch.Close();
                 ((SolidColorBrush)Application.Current!.Resources["AccentBrush"]!).Color = accent;
                 _ = model;
             }

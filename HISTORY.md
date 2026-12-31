@@ -2,6 +2,12 @@
 
 Dated entries, newest first, 5–8 lines each, updated at every commit. No sensitive data or personal paths.
 
+## 2026-12-31 — Ticket 14b, PR 2: the Donut for a drag of several files
+- The files are looked for from DragEnter (headers only, off the UI thread) and the Donut opens with the common Formats; a release on a Slice converts the Batch, with the ring as Cancel all. The drop reuses the same search.
+- No Donut, and nothing read before the drop, with a folder or a cloud-only file (also a single one); none above the Batch limit or with no common Format.
+- Fixed: a Donut of an earlier drag showed again under the note of a refused one; the scan no longer reads headers past the Batch limit.
+- app-flow D1, ticket 14b criterion 4.
+
 ## 2026-12-23 — Ticket 14b: criterion 2 measured on the reference VM
 - Met for folders (10,000 files: at most 36 ms), not met for loose files: 112 ms at 3,000, 1,095 ms at 10,000, spent inside Avalonia's `TryGetFiles`. Accepted as a known limit for 1.0 (ticket 14b, issue #91). No code change.
 

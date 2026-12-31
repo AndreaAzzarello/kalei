@@ -13,6 +13,7 @@ namespace Kalei.App;
 /// Ticket 12b: files dragged over the window. One drag at a time is followed by <see cref="_drag"/>. The Donut opens at the point where the drag came in
 /// (it does not follow the cursor, or no Slice could be reached), the window edge and the accent take the Category once the header has said which it is, and
 /// a release on a Slice starts the Conversion. The Donut is created at the first drag, not at start-up. Nothing in DragOver reads a file.
+/// Ticket 14b: several loose files are looked for while they are in the air, and the Donut opens when what they can all become is known.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -28,6 +29,10 @@ public sealed partial class MainWindow
     /// <summary>The header read of a file in the air; tests hold it to see the window before the Format is known.</summary>
     internal Func<string, Kalei.Core.Detection.DetectionResult?> Sniffer { get; set; } = FileInspector.Sniff;
 
+    /// <summary>The search for the files of a drag of several; tests hold it.</summary>
+    internal Func<MainViewModel, IReadOnlyList<string>, CancellationToken, Task<BatchFound?>> Searcher { get; set; } =
+        static (model, paths, token) => model.FindBatchAsync(paths, token);
+
     private int _leaveToken, _dropIds;
     private bool _refusalShown, _ringArmed, _dragMarked;
 
@@ -40,6 +45,11 @@ public sealed partial class MainWindow
         public string? Format { get; set; }
 
         public DonutFace? Face { get; set; }
+
+        /// <summary>The search for the files of a Batch, and what ends it. <c>End</c> releases the source, unless a Drop has taken it over.</summary>
+        public Task<BatchFound?>? Search { get; set; }
+
+        public CancellationTokenSource? Cancel { get; set; }
     }
 
     // OLE raises Leave and Enter again every time the cursor goes from one element of the window to another, so each of the three events starts here
@@ -103,6 +113,12 @@ public sealed partial class MainWindow
         }
 
         var taken = drag?.Check.Accepted == true && !model.IsBusy;
+        var cancel = drag?.Cancel;
+        if (drag is not null)
+        {
+            drag.Cancel = null; // taken over: End must not stop the search the drop is going to use
+        }
+
         End(restoreAccent: !taken); // a file about to load keeps the accent of the drag: putting the old one back would flash it before the fade to the new one
 
         // The platform may deliver a Drop after a DragOver said no, and a Drop may come with no Enter before it: look at the drag again.
@@ -110,6 +126,7 @@ public sealed partial class MainWindow
         e.DragEffects = check.Accepted && CanCopy(e) ? DragDropEffects.Copy : DragDropEffects.None; // always a copy: the Source is never moved (S4)
         if (!check.Accepted || e.DragEffects == DragDropEffects.None)
         {
+            Release(cancel);
             if (check.RefusalKey is { } key)
             {
                 Refuse(key);
@@ -123,8 +140,23 @@ public sealed partial class MainWindow
         var id = ++_dropIds;
         if (check.Path is not { } path)
         {
-            SetLookBack(); // now: the search for the files may be long, and the drag is over
-            await model.LoadBatchAsync(check.Batch!);
+            var search = drag?.Search;
+            if (search is not { IsCompletedSuccessfully: true, Result: not null })
+            {
+                SetLookBack(); // now: the search for the files may be long, and the drag is over
+            }
+
+            await model.LoadBatchAsync(check.Batch!, search, cancel);
+            if (_drag is null)
+            {
+                SetLookBack();
+            }
+
+            if (id == _dropIds && chosen is not null && model.IsBatch && model.Targets.FirstOrDefault(t => t.Format == chosen) is { } offered)
+            {
+                await ConvertFromDonutAsync(model, offered, at);
+            }
+
             return;
         }
 
@@ -141,11 +173,22 @@ public sealed partial class MainWindow
             return;
         }
 
+        await ConvertFromDonutAsync(model, target, at);
+    }
+
+    private async Task ConvertFromDonutAsync(MainViewModel model, TargetItem target, Point at)
+    {
         model.SelectedTarget = target;
         _ringArmed = true;
         CancelRing.Margin = RingMargin(at);
         await model.ConvertAsync();
         _ringArmed = false;
+    }
+
+    private static void Release(CancellationTokenSource? cancel)
+    {
+        cancel?.Cancel();
+        cancel?.Dispose();
     }
 
     private static bool CanCopy(DragEventArgs e) => e.DragEffects.HasFlag(DragDropEffects.Copy);
@@ -178,19 +221,91 @@ public sealed partial class MainWindow
         SetLook("other"); // until the header has been read: never the Category from the name
         if (check.Path is not { } path)
         {
-            return; // a Batch: nothing is looked at while it is in the air, and there is no Donut yet
+            // A folder, or more files than a Batch takes: nothing is looked at until the drop.
+            if (!check.HasFolder && check.Batch!.Count <= model.MaxBatchFiles)
+            {
+                ShowNote(_text["drop.analysing"], e.GetPosition(DragOverlay), null);
+                var cancel = drag.Cancel = new CancellationTokenSource();
+                drag.Search = SearchAsync(model, check.Batch, cancel.Token);
+                Reading = OfferAsync(drag, drag.Search);
+            }
+
+            return;
         }
 
+        if (DropCheck.IsCloudOnly(path))
+        {
+            return; // not read before the drop: no Donut
+        }
+
+        var at = PlaceDonut(e.GetPosition(DragOverlay), null);
+        ShowNote(_text["drop.analysing"], null, at);
+        Reading = ReadAsync(drag, path);
+    }
+
+    /// <summary>Opens the Donut at the cursor, with a Face or with the Hub alone ("analysing"); gives back where it is.</summary>
+    private Rect PlaceDonut(Point cursor, DonutFace? face)
+    {
         var donut = _donut ??= NewDonut();
-        donut.Face = null; // the Hub alone: "analysing"
+        donut.IsVisible = true;
+        donut.Face = face;
         donut.Measure(Size.Infinity);
-        var at = DropCheck.Place(e.GetPosition(DragOverlay), donut.DesiredSize.Width, Root.Bounds.Size, EdgeGap, RenderScaling);
+        var at = DropCheck.Place(cursor, donut.DesiredSize.Width, Root.Bounds.Size, EdgeGap, RenderScaling);
         Canvas.SetLeft(donut, at.X);
         Canvas.SetTop(donut, at.Y);
         DragOverlay.IsVisible = true;
-        ShowNote(_text["drop.analysing"], null, new Rect(at, donut.DesiredSize));
         _ = donut.OpenAsync();
-        Reading = ReadAsync(drag, path);
+        return new Rect(at, donut.DesiredSize);
+    }
+
+    /// <summary>Null when a file is only in the cloud: then no header is read before the drop.</summary>
+    private async Task<BatchFound?> SearchAsync(MainViewModel model, IReadOnlyList<string> paths, CancellationToken token)
+    {
+        var cloud = await Task.Run(
+            () => paths.Any(p =>
+            {
+                token.ThrowIfCancellationRequested();
+                return DropCheck.IsCloudOnly(p);
+            }),
+            token).ConfigureAwait(true);
+        return cloud ? null : await Searcher(model, paths, token).ConfigureAwait(true);
+    }
+
+    /// <summary>The Donut of a Batch, once the files are known. An answer for a drag that is over touches nothing.</summary>
+    private async Task OfferAsync(Drag drag, Task<BatchFound?> search)
+    {
+        BatchFound? found;
+        try
+        {
+            found = await search.ConfigureAwait(true);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            found = null; // cancelled, or a failure that the drop will meet again and report
+        }
+
+        if (_drag != drag)
+        {
+            return;
+        }
+
+        DragNote.IsVisible = false;
+        if (found is null || found.Scan.Items.Count == 0)
+        {
+            return;
+        }
+
+        SetLook(found.Category);
+        var cursor = this.TranslatePoint(_lastPoint, DragOverlay) ?? _lastPoint;
+        if (found.Offer.Count == 0)
+        {
+            ShowNote(_text[found.Scan.Items.Any(i => i.Skip is null) ? "batch.nocommon" : "batch.nothing"], cursor, null);
+        }
+        else if (DonutFace.Layout(found.Offer, DonutView.Shape) is { Outcome: DonutOutcome.Ready } face)
+        {
+            drag.Face = face;
+            PlaceDonut(cursor, face);
+        }
     }
 
     /// <summary>The header off the UI thread, then the catalog: the Slices fill in. A newer drag, a Leave or a Drop makes the answer worthless and it is dropped.</summary>
@@ -259,7 +374,13 @@ public sealed partial class MainWindow
 
     private void End(bool restoreAccent = true)
     {
+        Release(_drag?.Cancel);
         _drag = null;
+        if (_donut is not null)
+        {
+            _donut.IsVisible = false; // or the next note would show it again
+        }
+
         DragOverlay.IsVisible = false;
         DragNote.IsVisible = false;
         DropEdge.StrokeThickness = 2;

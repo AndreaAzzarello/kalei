@@ -611,6 +611,319 @@ public sealed class DragWindowTests
         Assert.Equal(MainState.TargetChosen, model.State);
     }));
 
+    // ---- a Batch of loose files (ticket 14b) ----
+
+    private static bool DonutShown(Window window) => Donut(window) is { IsEffectivelyVisible: true };
+
+    private static async Task UntilAsync(Func<bool> done)
+    {
+        for (var i = 0; i < 6000 && !done(); i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(done());
+    }
+
+    private static async Task<IDataTransfer> FilesAsync(Window window, params string[] paths)
+    {
+        List<Avalonia.Platform.Storage.IStorageItem> items = [];
+        foreach (var path in paths)
+        {
+            items.Add(await FakeStorage.FileAsync(window, path));
+        }
+
+        return FakeStorage.Drag([.. items]);
+    }
+
+    private static string Jpg()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("kalei-dragwin-").FullName, "beach.jpg");
+        File.Copy(Samples.Path("jpg/valid.jpg"), path);
+        return path;
+    }
+
+    /// <summary>Holds the search for the files of a Batch drag until the gate opens, and keeps what each one was given and gave.</summary>
+    private sealed class Held
+    {
+        public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public List<CancellationToken> Tokens { get; } = [];
+
+        public List<BatchFound?> Found { get; } = [];
+
+        public Held(MainWindow window, bool open = false, Func<BatchFound, BatchFound>? change = null)
+        {
+            if (open)
+            {
+                Gate.SetResult();
+            }
+
+            var search = window.Searcher;
+            window.Searcher = async (model, paths, token) =>
+            {
+                Tokens.Add(token);
+                await Gate.Task;
+                var found = await search(model, paths, CancellationToken.None); // it ends even if the drag has gone: the window must drop the answer
+                if (found is not null && change is not null)
+                {
+                    found = change(found);
+                }
+
+                Found.Add(found);
+                return found;
+            };
+        }
+    }
+
+    [Fact]
+    public Task Several_loose_files_open_the_Donut_at_the_cursor_with_the_Formats_of_the_list() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, _) =>
+    {
+        var held = new Held(window);
+        var data = await FilesAsync(window, Png(), Jpg());
+        Send(window, RawDragEventType.DragEnter, Centre, data);
+        await UntilAsync(() => held.Tokens.Count == 1);
+        Assert.False(DonutShown(window));
+        Assert.Equal("Analysing…", Named<TextBlock>(window, "DragNoteText").Text);
+
+        held.Gate.SetResult();
+        await window.Reading;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var donut = Donut(window)!;
+        Assert.True(donut.IsEffectivelyVisible);
+        Assert.False(Named<Border>(window, "DragNote").IsVisible);
+        Assert.Equal(Palette.Accent("image", false), Edge(window));
+        var middle = donut.TranslatePoint(new Point(donut.Bounds.Width / 2, donut.Bounds.Height / 2), window)!.Value;
+        Assert.InRange(middle.X, 279, 281);
+        var offered = Names(donut);
+
+        Send(window, RawDragEventType.Drop, new Point(6, 6), data);
+        await StateAsync(model, s => s == MainState.TargetChosen);
+        Assert.Equal(model.Targets.Select(t => "Convert to " + t.Label), offered); // the keyboard way has the same Formats
+        Assert.Same(held.Found.Single()!.Rows, model.Rows); // one search: the drop uses what the drag found
+    }));
+
+    [Fact]
+    public Task Release_on_a_Slice_loads_the_Batch_and_converts_it_and_the_ring_cancels_all() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, converter) =>
+    {
+        var held = new Held(window, open: true);
+        var data = await FilesAsync(window, Png(), Jpg());
+        Send(window, RawDragEventType.DragEnter, Centre, data);
+        await window.Reading;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var donut = Donut(window)!;
+        List<Color> seen = [];
+        var brush = (SolidColorBrush)Application.Current!.Resources["AccentBrush"]!;
+        brush.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == SolidColorBrush.ColorProperty)
+            {
+                seen.Add(brush.Color);
+            }
+        };
+
+        var at = Over(window, donut, IndexOf(donut, "TIFF"));
+        Send(window, RawDragEventType.Drop, at, data);
+        await converter.Called;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.Equal("tiff", converter.TargetFormat);
+        Assert.Same(held.Found.Single()!.Rows, model.Rows);
+        Assert.DoesNotContain(Palette.Accent("other", false), seen); // no flash between the drag and the Batch
+        Assert.False(DonutShown(window));
+        var ring = Named<Button>(window, "CancelRing");
+        Assert.True(ring.IsEffectivelyVisible);
+        Assert.Equal("Cancel all", AutomationProperties.GetName(ring));
+        ControlAutomationPeer.CreatePeerForElement(ring).GetProvider<IInvokeProvider>()!.Invoke();
+        Assert.True(converter.Token.IsCancellationRequested);
+        converter.Answer.SetResult(new ConversionResult { Error = ErrorCode.Cancelled });
+        await StateAsync(model, s => s == MainState.TargetChosen);
+    }));
+
+    [Fact]
+    public Task A_release_before_the_search_ends_is_the_normal_drop() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, converter) =>
+    {
+        var held = new Held(window);
+        var data = await FilesAsync(window, Png(), Jpg());
+        Send(window, RawDragEventType.DragEnter, Centre, data);
+        await UntilAsync(() => held.Tokens.Count == 1);
+        Send(window, RawDragEventType.Drop, Centre, data);
+        held.Gate.SetResult();
+        await window.Reading;
+        await StateAsync(model, s => s == MainState.TargetChosen);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(DonutShown(window));
+        Assert.False(OverlayShown(window));
+        Assert.Null(converter.TargetFormat);
+        Assert.Same(held.Found.Single()!.Rows, model.Rows);
+        Assert.False(held.Tokens[0].IsCancellationRequested);
+    }));
+
+    [Fact]
+    public Task Leaving_and_coming_back_ends_each_old_search_and_a_late_answer_changes_nothing() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, _) =>
+    {
+        var held = new Held(window);
+        var data = await FilesAsync(window, Png(), Jpg());
+        List<Task> readings = [];
+        for (var i = 1; i <= 3; i++)
+        {
+            Send(window, RawDragEventType.DragEnter, Centre, data);
+            var n = i;
+            await UntilAsync(() => held.Tokens.Count == n);
+            Send(window, RawDragEventType.DragOver, new Point(30, 30), data); // from one element to another: the same search
+            Assert.Equal(n, held.Tokens.Count);
+            readings.Add(window.Reading);
+            Send(window, RawDragEventType.DragLeave, Centre, data);
+        }
+
+        Assert.All(held.Tokens, t => Assert.True(t.IsCancellationRequested));
+        held.Gate.SetResult();
+        await Task.WhenAll(readings);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(DonutShown(window));
+        Assert.False(OverlayShown(window));
+        Assert.False(Named<Border>(window, "DragNote").IsVisible);
+        Assert.Equal(Colors.Transparent, Edge(window));
+        Assert.Equal(MainState.Empty, model.State);
+    }));
+
+    [Theory]
+    [InlineData("refused")]
+    [InlineData("closed")]
+    public Task A_search_that_ends_after_a_refused_drop_or_the_close_is_dropped(string how) => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, _) =>
+    {
+        var held = new Held(window);
+        var data = await FilesAsync(window, Png(), Jpg());
+        Send(window, RawDragEventType.DragEnter, Centre, data);
+        await UntilAsync(() => held.Tokens.Count == 1);
+        if (how == "closed")
+        {
+            window.Close();
+        }
+        else
+        {
+            Send(window, RawDragEventType.Drop, Centre, data, DragDropEffects.Move);
+        }
+
+        Assert.True(held.Tokens[0].IsCancellationRequested);
+        held.Gate.SetResult();
+        await window.Reading;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(OverlayShown(window));
+        Assert.Equal(MainState.Empty, model.State);
+        Assert.Empty(model.Rows);
+    }));
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public Task A_file_kept_only_in_the_cloud_gives_no_Donut_and_is_not_read_before_the_drop(int files) => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, _) =>
+    {
+        var cloud = Png("cloud.png");
+        File.SetAttributes(cloud, FileAttributes.Offline);
+        var held = new Held(window, open: true);
+        var sniffed = 0;
+        window.Sniffer = _ =>
+        {
+            sniffed++;
+            return null;
+        };
+        var data = await FilesAsync(window, files == 1 ? [cloud] : [Png(), cloud]);
+        Send(window, RawDragEventType.DragEnter, Centre, data);
+        await window.Reading;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(DonutShown(window));
+        Assert.Equal((0, 0), (sniffed, held.Tokens.Count));
+        Send(window, RawDragEventType.Drop, Centre, data);
+        await StateAsync(model, s => s != MainState.Empty);
+        Assert.Equal(files == 2, model.IsBatch);
+        if (files == 2)
+        {
+            await UntilAsync(() => model.Rows.Count == 2);
+        }
+    }));
+
+    [Fact]
+    public Task Above_the_Batch_limit_nothing_is_searched_in_the_air_and_the_drop_says_why() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, _) =>
+    {
+        var folder = Directory.CreateTempSubdirectory("kalei-dragwin-").FullName;
+        var paths = Enumerable.Range(0, 10_001).Select(i => Path.Combine(folder, $"{i:00000}.png")).ToArray();
+        foreach (var path in paths)
+        {
+            File.WriteAllBytes(path, []);
+        }
+
+        var held = new Held(window, open: true);
+        var data = await FilesAsync(window, paths);
+        Send(window, RawDragEventType.DragEnter, Centre, data);
+        Assert.False(DonutShown(window));
+        Assert.Empty(held.Tokens);
+        Send(window, RawDragEventType.Drop, Centre, data);
+        await UntilAsync(() => model.DropMessage is not null);
+        Assert.Equal("Too many files (limit 10000). Nothing was converted.", model.DropMessage);
+        Directory.Delete(folder, recursive: true);
+    }));
+
+    [Theory]
+    [InlineData("nothing", "None of these files can be converted.")]
+    [InlineData("nocommon", "These files have no format in common. Convert them in separate groups.")]
+    public Task With_nothing_to_offer_the_Donut_does_not_open_and_the_note_says_why(string why, string note) => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, _, _) =>
+    {
+        var held = new Held(window, open: true, change: why == "nocommon" ? f => f with { Offer = [] } : null);
+        var paths = why == "nocommon" ? new[] { Png(), Jpg() } : [Png("a.txt"), Png("b.txt")];
+        if (why == "nothing")
+        {
+            foreach (var path in paths)
+            {
+                File.WriteAllText(path, "text");
+            }
+        }
+
+        Send(window, RawDragEventType.DragEnter, Centre, await FilesAsync(window, paths));
+        await window.Reading;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(DonutShown(window));
+        Assert.Equal(note, Named<TextBlock>(window, "DragNoteText").Text);
+        Assert.True(Named<Border>(window, "DragNote").IsVisible);
+        Assert.Single(held.Tokens);
+    }));
+
+    [Fact]
+    public Task A_drag_of_several_files_during_a_Conversion_searches_nothing() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, model, converter) =>
+    {
+        await model.LoadAsync("C:\\samples\\file");
+        var running = model.ConvertAsync();
+        await converter.Called;
+        var held = new Held(window, open: true);
+        Send(window, RawDragEventType.DragEnter, Centre, await FilesAsync(window, Png(), Jpg()));
+        await window.Reading;
+
+        Assert.Empty(held.Tokens);
+        Assert.False(DonutShown(window));
+        Assert.Equal("Wait for the conversion to finish.", Named<TextBlock>(window, "DragNoteText").Text);
+        converter.Answer.SetResult(new ConversionResult { Error = ErrorCode.Cancelled });
+        await running;
+    }));
+
+    [Fact]
+    public Task The_Donut_of_an_earlier_drag_is_not_shown_again_under_a_note() => HeadlessApp.RunAsync(() => WithWindowAsync(async (window, _, _) =>
+    {
+        var (data, _) = await EnterAsync(window);
+        Send(window, RawDragEventType.DragLeave, Centre, data);
+        Send(window, RawDragEventType.DragEnter, Centre, await OneFileAsync(window, Png("a.lnk")));
+        Assert.True(OverlayShown(window));
+        Assert.False(DonutShown(window));
+    }));
+
     // ---- effect, motion ----
 
     [Fact]

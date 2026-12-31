@@ -678,7 +678,7 @@ public sealed partial class MainViewModel(IFileInspector inspector, Task<Startup
         _ => "E_IO",
     };
 
-    private void Reset()
+    private void Reset(bool keepCategory = false)
     {
         Stop();
         LeaveBatch();
@@ -693,7 +693,11 @@ public sealed partial class MainViewModel(IFileInspector inspector, Task<Startup
         Notices = [];
         Message = null;
         Preview = null;
-        Category = "other";
+        if (!keepCategory)
+        {
+            Category = "other";
+        }
+
         State = MainState.Empty;
         SelectedTarget = null;
     }

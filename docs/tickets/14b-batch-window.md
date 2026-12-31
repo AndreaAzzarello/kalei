@@ -14,7 +14,7 @@ The user drops many files or a whole folder, sees one status per file and conver
 1. Several files and folders can be dropped; the Batch state lists each file with its status (queued, converting, done, error, skipped with its reason) and shows overall progress.
 2. With 10,000 rows the window stays responsive: the UI thread is never blocked for more than 100 ms (frame-time probe) on the main reference machine (initial threshold; virtualised list).
 3. The Batch has one target Format; Cancel all and Retry failed buttons work.
-4. With mixed files the target list and the Donut offer the Format rule set; with none, "These files have no format in common. Convert them in separate groups." appears, the Donut does not open and nothing starts.
+4. With mixed files the target list and the Donut offer the Format rule set; with none, "These files have no format in common. Convert them in separate groups." appears, the Donut does not open and nothing starts. If the drag holds a folder or a file kept only in the cloud, the Donut does not open: the Formats are chosen in the window after the drop.
 5. A Batch with at least one failed file ends with the window edge in the error colour, an error icon and the text "N failed" ([design brief](../design-brief.md#window-edge)); with none failed it ends with the Done edge.
 
 ## Note from ticket 12b (2026-12-21)
@@ -38,6 +38,9 @@ Decided by the owner: a drag that holds a folder is not looked at until the drop
 Criterion 2, measured on the reference VM with `--batch-marks <file>` (2026-12-23): **met for folders, not met for loose files** (see the known limit below). Accepted by the owner for 1.0; the criterion stays unticked.
 
 "No format in common" cannot happen with the image manifest of today: it is proved with a made-up catalog (`BatchViewModelTests`).
+
+## Progress: PR 2 (2026-12-31)
+The Donut for a drag of loose files (criterion 4, Donut part). The search for the files starts at DragEnter and the drop uses it; leaving, a refused drop or closing end it, and a late answer is dropped. Cloud-only means Offline, RecallOnOpen or RecallOnDataAccess. Not tried: a real OneDrive placeholder. While the files are being looked for, another program may briefly be unable to write one of them (the header is read with `FileShare.Read`, as at the drop).
 
 ## Known limit: dragging many loose files (2026-12-23)
 Criterion 2 is not met for a drag of many loose files. Reference VM (Windows 10, 2 vCPU), worst stop of the UI thread: 3,000 files 112 ms, 10,000 files 1,095 ms. A folder of 10,000 files is within the limit (16 ms at the drop, 34 ms to load, 36 ms while converting). The time is spent inside Avalonia 12.1.6 (`TryGetFiles`): it asks Windows for each name by index (`DragQueryFile`, so the total grows with the square of the count) and checks each path on disk. Kalei's own code takes a few ms. Not fixed: Avalonia offers no other way to read the files, and Kalei adds no Windows-only reading code. Workaround: drag the folder. Follow-up: issue #91.
